@@ -226,7 +226,7 @@
       transition: background 0.3s ease, border-color 0.3s ease;
     }
 
-    /* Meja Blackjack 1-6 Pemain + Online Invite + Taruhan + Edit Nama */
+    /* Meja Blackjack 1-6 Pemain + Anti Kursi Kembar + Online Invite + Taruhan + Edit Nama */
     .seat-bar {
       display: flex;
       align-items: center;
@@ -244,10 +244,21 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .seat-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
     .seat-btn.active {
       background: rgba(251, 191, 36, 0.25);
       border-color: var(--gold);
       color: #fde68a;
+    }
+    .seat-btn.mine {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--sky);
+      color: #bae6fd;
     }
     .bet-btn.active {
       background: rgba(16, 185, 129, 0.28);
@@ -261,6 +272,22 @@
       background: rgba(56, 189, 248, 0.16);
       border: 1px solid rgba(56, 189, 248, 0.45);
       color: #bae6fd;
+      font-weight: 700;
+    }
+    .mine-tag {
+      font-size: 0.66rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .taken-tag {
+      font-size: 0.66rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(248, 113, 113, 0.2);
+      color: #fca5a5;
       font-weight: 700;
     }
 
@@ -448,7 +475,7 @@
   <div class="wrap">
     <div class="hero">
       <h1>Remi &amp; Dadu Club · 11 Game</h1>
-      <p class="sub">Main bareng teman lewat link undangan meja, Blackjack 1–6P + split &amp; taruhan, suara, high score &amp; share WA.</p>
+      <p class="sub">Anti kursi kembar, kunci aksi giliran, undangan meja online, Blackjack 1–6P + split &amp; taruhan, suara &amp; share WA.</p>
       <div class="actions-bar">
         <button class="btn btn-random" onclick="playRandomGame()">🎲 Main Game Acak</button>
         <button id="heroPlayerModeBtn" class="btn" onclick="togglePlayerMode()">👤 Mode: 1 Pemain</button>
@@ -515,7 +542,7 @@
         name: 'Blackjack 21 (1–6P)',
         type: 'remi',
         tag: 'Kartu Remi',
-        desc: 'Undang teman ke meja + 1–6P, ubah nama, taruhan 10/25/50, Double & Split!',
+        desc: 'Anti kursi kembar + kunci giliran, undangan meja, 1–6P, taruhan & split!',
         bgA: '#13315c',
         bgB: '#060d1a',
         border: 'rgba(125, 211, 252, 0.3)'
@@ -703,8 +730,24 @@
       { label: 'K', val: 13 }
     ];
 
-    const PREFIX = 'remi_dadu_best_v7_';
+    const PREFIX = 'remi_dadu_best_v9_';
     const NAMES_KEY = 'remi_dadu_bj_names_v1';
+    const CLIENT_ID_KEY = 'remi_dadu_client_id_v1';
+
+    function getClientId() {
+      try {
+        let cid = sessionStorage.getItem(CLIENT_ID_KEY);
+        if (!cid) {
+          cid = 'c_' + Math.random().toString(36).slice(2, 10);
+          sessionStorage.setItem(CLIENT_ID_KEY, cid);
+        }
+        return cid;
+      } catch (_) {
+        return 'c_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    const myClientId = getClientId();
     let filterType = 'all';
     let currentGame = null;
     let isTwoPlayers = false;
@@ -723,6 +766,36 @@
     let peerConns = [];
     let bcChannel = null;
     let applyingRemoteSync = false;
+
+    // Klaim kursi: { [seatIdx]: clientId }
+    let bjSeatClaims = {};
+    let mySeatIndex = null;
+
+    function syncMyClaimInMap() {
+      Object.keys(bjSeatClaims).forEach(k => {
+        if (bjSeatClaims[k] === myClientId) {
+          delete bjSeatClaims[k];
+        }
+      });
+      if (mySeatIndex !== null && mySeatIndex !== undefined) {
+        bjSeatClaims[String(mySeatIndex)] = myClientId;
+      }
+    }
+
+    function getSeatClaimedByOther(seatIdx) {
+      const owner = bjSeatClaims[String(seatIdx)];
+      return owner && owner !== myClientId;
+    }
+
+    function assignInitialAvailableSeat(preferredIdx = 0) {
+      if (!getSeatClaimedByOther(preferredIdx) && preferredIdx < bjSeatCount) {
+        mySeatIndex = preferredIdx;
+      } else {
+        const freeIdx = Array.from({ length: bjSeatCount }, (_, i) => i).find(i => !getSeatClaimedByOther(i));
+        mySeatIndex = freeIdx !== undefined ? freeIdx : null;
+      }
+      syncMyClaimInMap();
+    }
 
     function buildInviteLink(code) {
       const u = new URL(window.location.href);
@@ -752,8 +825,42 @@
       });
     }
 
+    function handleIncomingPacket(data) {
+      if (!data) return;
+      if (data.type === 'bj-state') {
+        applyOnlineState(data);
+      } else if (data.type === 'bj-claim') {
+        if (data.clientId && data.clientId !== myClientId) {
+          Object.keys(bjSeatClaims).forEach(k => {
+            if (bjSeatClaims[k] === data.clientId) delete bjSeatClaims[k];
+          });
+          if (data.seatIndex !== null && data.seatIndex !== undefined) {
+            bjSeatClaims[String(data.seatIndex)] = data.clientId;
+          }
+          if (mySeatIndex !== null && getSeatClaimedByOther(mySeatIndex)) {
+            assignInitialAvailableSeat(0);
+          }
+          if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
+        }
+      } else if (data.type === 'bj-release') {
+        if (data.clientId) {
+          Object.keys(bjSeatClaims).forEach(k => {
+            if (bjSeatClaims[k] === data.clientId) delete bjSeatClaims[k];
+          });
+          if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
+        }
+      }
+    }
+
+    function broadcastSeatClaim() {
+      sendOnlinePacket({
+        type: 'bj-claim',
+        clientId: myClientId,
+        seatIndex: mySeatIndex
+      });
+    }
+
     function applyOnlineState(state) {
-      if (!state || state.type !== 'bj-state') return;
       applyingRemoteSync = true;
       bjSeatCount = state.bjSeatCount || 2;
       bjBetAmount = state.bjBetAmount || 10;
@@ -765,6 +872,13 @@
       bjStatusMsg = state.bjStatusMsg || '';
       if (Array.isArray(state.bjCustomNames) && state.bjCustomNames.length === 6) {
         bjCustomNames = state.bjCustomNames;
+      }
+      if (state.bjSeatClaims && typeof state.bjSeatClaims === 'object') {
+        bjSeatClaims = { ...state.bjSeatClaims };
+      }
+      if (mySeatIndex !== null && (mySeatIndex >= bjSeatCount || getSeatClaimedByOther(mySeatIndex))) {
+        assignInitialAvailableSeat(roomCode ? 1 : 0);
+        broadcastSeatClaim();
       }
       syncBjSummaryScore();
       if (currentGame && currentGame.id === 'remi-21') {
@@ -785,11 +899,13 @@
       }
       if ('BroadcastChannel' in window) {
         bcChannel = new BroadcastChannel('remi_dadu_room_' + code);
-        bcChannel.onmessage = (ev) => applyOnlineState(ev.data);
+        bcChannel.onmessage = (ev) => handleIncomingPacket(ev.data);
       }
 
       if (typeof Peer === 'undefined') {
         onlineStatus = `Meja ${code} (Tab/Lokal)`;
+        assignInitialAvailableSeat(1);
+        broadcastSeatClaim();
         return;
       }
 
@@ -800,16 +916,18 @@
         conn.on('open', () => {
           if (!peerConns.includes(conn)) peerConns.push(conn);
           onlineStatus = `Online · Meja ${code} (${peerConns.length + 1} perangkat)`;
+          broadcastSeatClaim();
           if (currentGame && currentGame.id === 'remi-21') {
             renderBlackjack();
             sendOnlinePacket({
               type: 'bj-state',
               bjSeatCount, bjBetAmount, bjSeats, bjDealer,
-              bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames
+              bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames,
+              bjSeatClaims
             });
           }
         });
-        conn.on('data', (data) => applyOnlineState(data));
+        conn.on('data', (data) => handleIncomingPacket(data));
         conn.on('close', () => {
           peerConns = peerConns.filter(x => x !== conn);
           onlineStatus = `Online · Meja ${code} (${peerConns.length + 1} perangkat)`;
@@ -820,6 +938,7 @@
       const pHost = new Peer(hostPeerId);
       pHost.on('open', () => {
         peerInstance = pHost;
+        assignInitialAvailableSeat(0);
         onlineStatus = `Meja ${code} siap · Menunggu teman`;
         if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
         pHost.on('connection', attachConn);
@@ -828,6 +947,8 @@
         const pGuest = new Peer(guestPeerId);
         peerInstance = pGuest;
         pGuest.on('open', () => {
+          assignInitialAvailableSeat(1);
+          broadcastSeatClaim();
           const conn = pGuest.connect(hostPeerId);
           attachConn(conn);
         });
@@ -838,7 +959,12 @@
       });
     }
 
+    window.addEventListener('beforeunload', () => {
+      sendOnlinePacket({ type: 'bj-release', clientId: myClientId });
+    });
+
     function createAndCopyInviteLink() {
+      if (mySeatIndex === null) assignInitialAvailableSeat(0);
       if (!roomCode) {
         roomCode = generateRoomCode();
         const u = new URL(window.location.href);
@@ -847,14 +973,40 @@
         window.history.replaceState({}, '', u.toString());
         setupRoomConnection(roomCode);
       }
+      broadcastSeatClaim();
       const inviteUrl = buildInviteLink(roomCode);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(inviteUrl).catch(() => {});
       }
       const waMsg = `Yuk main Blackjack 21 bareng di mejaku (Kode: ${roomCode})! Klik link undangan ini:\n${inviteUrl}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
-      bjStatusMsg = `Link undangan meja ${roomCode} disalin & siap dikirim ke WA!`;
+      bjStatusMsg = `Link undangan meja ${roomCode} disalin! Kursi kamu dikunci agar tidak kembar.`;
       renderBlackjack();
+    }
+
+    function selectMySeat(idxOrNull) {
+      if (idxOrNull !== null && getSeatClaimedByOther(idxOrNull)) {
+        playLoseSound();
+        bjStatusMsg = `Kursi P${idxOrNull + 1} sudah dipakai pemain lain! Pilih kursi yang kosong.`;
+        renderBlackjack();
+        return;
+      }
+      mySeatIndex = idxOrNull;
+      syncMyClaimInMap();
+      broadcastSeatClaim();
+      playTone(560, 0.05, 'triangle', 0.05);
+      if (mySeatIndex === null) {
+        bjStatusMsg = 'Kursi dilepas (semua kursi bisa dikontrol di layar ini).';
+      } else {
+        bjStatusMsg = `Kursi kamu dikunci ke ${getSeatDisplayName(mySeatIndex, bjSeatCount)}.`;
+      }
+      renderBlackjack();
+    }
+
+    function isMyTurnToAct() {
+      if (bjPhase !== 'playing') return false;
+      if (mySeatIndex === null) return true;
+      return bjTurnSeat === mySeatIndex;
     }
 
     // State umum
@@ -1164,7 +1316,8 @@
       sendOnlinePacket({
         type: 'bj-state',
         bjSeatCount, bjBetAmount, bjSeats, bjDealer,
-        bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames
+        bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames,
+        bjSeatClaims
       });
     }
 
@@ -1194,6 +1347,12 @@
 
     function setBjSeatCount(count) {
       bjSeatCount = Math.max(1, Math.min(6, count));
+      Object.keys(bjSeatClaims).forEach(k => {
+        if (parseInt(k, 10) >= bjSeatCount) delete bjSeatClaims[k];
+      });
+      if (mySeatIndex !== null && (mySeatIndex >= bjSeatCount || getSeatClaimedByOther(mySeatIndex))) {
+        assignInitialAvailableSeat(0);
+      }
       dealBlackjackRound(true);
     }
 
@@ -1319,7 +1478,7 @@
     }
 
     function bjHit() {
-      if (bjPhase !== 'playing') return;
+      if (!isMyTurnToAct()) return;
       const seat = bjSeats[bjTurnSeat];
       const hand = getActiveBjHand();
       if (!seat || !hand || hand.done) return;
@@ -1342,7 +1501,7 @@
     }
 
     function bjStand() {
-      if (bjPhase !== 'playing') return;
+      if (!isMyTurnToAct()) return;
       const hand = getActiveBjHand();
       if (!hand || hand.done) return;
       hand.done = true;
@@ -1352,7 +1511,7 @@
     }
 
     function bjDouble() {
-      if (bjPhase !== 'playing') return;
+      if (!isMyTurnToAct()) return;
       const seat = bjSeats[bjTurnSeat];
       const hand = getActiveBjHand();
       if (!seat || !hand || hand.done || hand.cards.length !== 2) return;
@@ -1374,7 +1533,7 @@
     }
 
     function bjSplit() {
-      if (bjPhase !== 'playing') return;
+      if (!isMyTurnToAct()) return;
       const seat = bjSeats[bjTurnSeat];
       const hand = getActiveBjHand();
       if (!seat || !hand || hand.done || seat.hands.length >= 2) return;
@@ -1403,13 +1562,20 @@
       const dSum = bjTotal(bjDealer);
       const activeSeat = bjSeats[bjTurnSeat];
       const activeHand = getActiveBjHand();
-      const canSplit = bjPhase === 'playing' && activeHand && !activeHand.done &&
+      const myTurn = isMyTurnToAct();
+      const canSplit = myTurn && activeHand && !activeHand.done &&
         activeSeat && activeSeat.hands.length < 2 && bjPairRank(activeHand.cards) !== null;
-      const canDouble = bjPhase === 'playing' && activeHand && !activeHand.done && activeHand.cards.length === 2;
+      const canDouble = myTurn && activeHand && !activeHand.done && activeHand.cards.length === 2;
 
       const seatCountButtons = [1, 2, 3, 4, 5, 6].map(n =>
         `<button class="seat-btn ${bjSeatCount === n ? 'active' : ''}" onclick="setBjSeatCount(${n})">${n}P</button>`
       ).join('');
+
+      const mySeatButtons = Array.from({ length: bjSeatCount }, (_, idx) => {
+        const taken = getSeatClaimedByOther(idx);
+        const isMine = mySeatIndex === idx;
+        return `<button class="seat-btn ${isMine ? 'mine' : ''}" onclick="selectMySeat(${idx})" ${taken ? 'disabled' : ''}>${taken ? '🔒 ' : ''}P${idx + 1}</button>`;
+      }).join('') + `<button class="seat-btn ${mySeatIndex === null ? 'active' : ''}" onclick="selectMySeat(null)">Bebas</button>`;
 
       const betButtons = [10, 25, 50].map(amt =>
         `<button class="seat-btn bet-btn ${bjBetAmount === amt ? 'active' : ''}" onclick="setBjBetAmount(${amt})">${amt} pts</button>`
@@ -1443,6 +1609,12 @@
 
       const seatsHtml = bjSeats.map((seat, sIdx) => {
         const isCurrentSeat = bjPhase === 'playing' && sIdx === bjTurnSeat;
+        const isMine = mySeatIndex === sIdx;
+        const takenByOther = !isMine && getSeatClaimedByOther(sIdx);
+        const badgeHtml = isMine
+          ? '<span class="mine-tag">Kursi Kamu</span>'
+          : (takenByOther ? '<span class="taken-tag">Dipakai</span>' : '');
+
         const handsHtml = seat.hands.map((h, hIdx) => {
           const sum = bjTotal(h.cards);
           const stake = (h.baseBet || bjBetAmount) * h.betMult;
@@ -1464,13 +1636,17 @@
         return `
           <div class="bj-seat-box ${isCurrentSeat ? 'turn' : ''}">
             <div class="bj-seat-top">
-              <span>${seat.name}</span>
+              <span>${seat.name} ${badgeHtml}</span>
               <span style="color:#fde68a;">Poin: ${seat.totalPts}</span>
             </div>
             ${handsHtml}
           </div>
         `;
       }).join('');
+
+      const turnLockNotice = bjPhase === 'playing' && !myTurn && activeSeat
+        ? `Menunggu giliran ${activeSeat.name} (kursi kamu terkunci).`
+        : bjStatusMsg;
 
       document.getElementById('tableFelt').innerHTML = `
         <div class="seat-bar">
@@ -1482,6 +1658,10 @@
           ${seatCountButtons}
           <button class="seat-btn" onclick="toggleNameEditor()">✏️ Edit Nama</button>
         </div>
+        <div class="seat-bar">
+          <span style="font-size:0.74rem;color:#cbd5e1;">Kursi Saya:</span>
+          ${mySeatButtons}
+        </div>
         ${nameEditorHtml}
         <div class="seat-bar">
           <span style="font-size:0.74rem;color:#cbd5e1;">Taruhan:</span>
@@ -1492,15 +1672,15 @@
         <div class="bj-seats-grid">${seatsHtml}</div>
         ${bjPhase === 'playing' ? `
           <div class="choice-grid">
-            <button class="btn btn-emerald" onclick="bjHit()">Ambil Kartu</button>
-            <button class="btn btn-sky" onclick="bjStand()">Tahan</button>
+            <button class="btn btn-emerald" onclick="bjHit()" ${myTurn ? '' : 'disabled'}>Ambil Kartu</button>
+            <button class="btn btn-sky" onclick="bjStand()" ${myTurn ? '' : 'disabled'}>Tahan</button>
             <button class="btn btn-violet" onclick="bjSplit()" ${canSplit ? '' : 'disabled'}>Split Kartu</button>
             <button class="btn btn-random" onclick="bjDouble()" ${canDouble ? '' : 'disabled'}>Double (2x)</button>
           </div>
         ` : `
           <button class="btn btn-emerald" onclick="dealBlackjackRound(false)">▶ Ronde Berikutnya</button>
         `}
-        <div class="status-box">${bjStatusMsg}</div>
+        <div class="status-box">${turnLockNotice}</div>
       `;
     }
 
