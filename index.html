@@ -226,7 +226,7 @@
       transition: background 0.3s ease, border-color 0.3s ease;
     }
 
-    /* Meja Blackjack 1-6 Pemain + Anti Kursi Kembar + Online Invite + Taruhan + Edit Nama */
+    /* Meja Blackjack 1-6 Pemain + Auto-Seat + Bot/Kurangi + Anti Kursi Kembar */
     .seat-bar {
       display: flex;
       align-items: center;
@@ -288,6 +288,14 @@
       border-radius: 999px;
       background: rgba(248, 113, 113, 0.2);
       color: #fca5a5;
+      font-weight: 700;
+    }
+    .bot-tag {
+      font-size: 0.66rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.2);
+      color: #fde68a;
       font-weight: 700;
     }
 
@@ -475,7 +483,7 @@
   <div class="wrap">
     <div class="hero">
       <h1>Remi &amp; Dadu Club · 11 Game</h1>
-      <p class="sub">Anti kursi kembar, kunci aksi giliran, undangan meja online, Blackjack 1–6P + split &amp; taruhan, suara &amp; share WA.</p>
+      <p class="sub">Auto-tambah kursi saat undang/masuk, keluar auto-Bot atau kurang kursi, kunci giliran, undangan meja &amp; share WA.</p>
       <div class="actions-bar">
         <button class="btn btn-random" onclick="playRandomGame()">🎲 Main Game Acak</button>
         <button id="heroPlayerModeBtn" class="btn" onclick="togglePlayerMode()">👤 Mode: 1 Pemain</button>
@@ -542,7 +550,7 @@
         name: 'Blackjack 21 (1–6P)',
         type: 'remi',
         tag: 'Kartu Remi',
-        desc: 'Anti kursi kembar + kunci giliran, undangan meja, 1–6P, taruhan & split!',
+        desc: 'Auto-tambah kursi saat undang/masuk, keluar jadi Bot/kurang kursi & split!',
         bgA: '#13315c',
         bgB: '#060d1a',
         border: 'rgba(125, 211, 252, 0.3)'
@@ -730,7 +738,7 @@
       { label: 'K', val: 13 }
     ];
 
-    const PREFIX = 'remi_dadu_best_v9_';
+    const PREFIX = 'remi_dadu_best_v10_';
     const NAMES_KEY = 'remi_dadu_bj_names_v1';
     const CLIENT_ID_KEY = 'remi_dadu_client_id_v1';
 
@@ -767,9 +775,44 @@
     let bcChannel = null;
     let applyingRemoteSync = false;
 
-    // Klaim kursi: { [seatIdx]: clientId }
+    // Klaim kursi & pengaturan saat pemain keluar ('bot' atau 'shrink')
     let bjSeatClaims = {};
     let mySeatIndex = null;
+    let bjLeaveBehavior = 'bot';
+
+    // State umum
+    let hlCard = null;
+    let threeCards = [];
+    let lastDice = [3, 4];
+    let botDice = [2, 3];
+
+    // State Blackjack 1-6 Pemain + Nama Custom + Taruhan 10/25/50 + Split
+    let bjSeatCount = 2;
+    let bjBetAmount = 10;
+    let bjCustomNames = loadSavedNames();
+    let bjEditingNames = false;
+    let bjSeats = [];
+    let bjDealer = [];
+    let bjTurnSeat = 0;
+    let bjTurnHand = 0;
+    let bjPhase = 'playing';
+    let bjStatusMsg = '';
+    let botStepTimer = null;
+
+    function makeFreshSeatObject(idx, totalSeats, asBot = false) {
+      return {
+        name: asBot ? `Bot ${idx + 1}` : getSeatDisplayName(idx, totalSeats),
+        isBot: !!asBot,
+        totalPts: 0,
+        hands: [{
+          cards: [drawCard(false), drawCard(false)],
+          baseBet: bjBetAmount,
+          betMult: 1,
+          done: false,
+          resultText: ''
+        }]
+      };
+    }
 
     function syncMyClaimInMap() {
       Object.keys(bjSeatClaims).forEach(k => {
@@ -787,14 +830,109 @@
       return owner && owner !== myClientId;
     }
 
-    function assignInitialAvailableSeat(preferredIdx = 0) {
-      if (!getSeatClaimedByOther(preferredIdx) && preferredIdx < bjSeatCount) {
-        mySeatIndex = preferredIdx;
-      } else {
-        const freeIdx = Array.from({ length: bjSeatCount }, (_, i) => i).find(i => !getSeatClaimedByOther(i));
-        mySeatIndex = freeIdx !== undefined ? freeIdx : null;
+    function ensureSeatCapacityForNewPlayer(preferredIdx = null) {
+      if (preferredIdx !== null && preferredIdx < bjSeatCount && !getSeatClaimedByOther(preferredIdx)) {
+        if (bjSeats[preferredIdx]) bjSeats[preferredIdx].isBot = false;
+        return preferredIdx;
       }
+      const existingFree = Array.from({ length: bjSeatCount }, (_, i) => i)
+        .find(i => !getSeatClaimedByOther(i) && (!bjSeats[i] || bjSeats[i].isBot));
+      if (existingFree !== undefined) {
+        if (bjSeats[existingFree]) {
+          bjSeats[existingFree].isBot = false;
+          bjSeats[existingFree].name = getSeatDisplayName(existingFree, bjSeatCount);
+        }
+        return existingFree;
+      }
+      const anyFree = Array.from({ length: bjSeatCount }, (_, i) => i)
+        .find(i => !getSeatClaimedByOther(i));
+      if (anyFree !== undefined) {
+        if (bjSeats[anyFree]) bjSeats[anyFree].isBot = false;
+        return anyFree;
+      }
+      if (bjSeatCount < 6) {
+        const newIdx = bjSeatCount;
+        bjSeatCount++;
+        if (bjSeats.length > 0) {
+          bjSeats.push(makeFreshSeatObject(newIdx, bjSeatCount, false));
+        }
+        return newIdx;
+      }
+      return null;
+    }
+
+    function assignInitialAvailableSeat(preferredIdx = 0) {
+      const target = ensureSeatCapacityForNewPlayer(preferredIdx);
+      mySeatIndex = target;
       syncMyClaimInMap();
+    }
+
+    function handlePlayerDepartureAtSeat(seatIdx) {
+      if (seatIdx === null || seatIdx === undefined || seatIdx < 0 || seatIdx >= bjSeatCount) return;
+      if (bjLeaveBehavior === 'shrink' && bjSeatCount > 1) {
+        bjSeats.splice(seatIdx, 1);
+        bjSeatCount = Math.max(1, bjSeats.length);
+        const nextClaims = {};
+        Object.keys(bjSeatClaims).forEach(k => {
+          const oldIdx = parseInt(k, 10);
+          if (oldIdx < seatIdx) nextClaims[String(oldIdx)] = bjSeatClaims[k];
+          else if (oldIdx > seatIdx) nextClaims[String(oldIdx - 1)] = bjSeatClaims[k];
+        });
+        bjSeatClaims = nextClaims;
+        if (mySeatIndex !== null) {
+          if (mySeatIndex === seatIdx) mySeatIndex = null;
+          else if (mySeatIndex > seatIdx) mySeatIndex--;
+        }
+        if (bjTurnSeat >= bjSeatCount) bjTurnSeat = 0;
+        bjStatusMsg = `Pemain keluar · Kursi dikurangi menjadi ${bjSeatCount}P.`;
+      } else {
+        if (bjSeats[seatIdx]) {
+          bjSeats[seatIdx].isBot = true;
+          bjSeats[seatIdx].name = `Bot ${seatIdx + 1}`;
+        }
+        bjStatusMsg = `Pemain keluar · Kursi ${seatIdx + 1} digantikan Bot.`;
+      }
+    }
+
+    function toggleLeaveBehavior() {
+      bjLeaveBehavior = bjLeaveBehavior === 'bot' ? 'shrink' : 'bot';
+      playTone(540, 0.05, 'triangle', 0.05);
+      bjStatusMsg = bjLeaveBehavior === 'bot'
+        ? 'Saat pemain keluar: kursi otomatis diganti Bot.'
+        : 'Saat pemain keluar: jumlah kursi otomatis dikurangi.';
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function addSeatManualOnInvite() {
+      if (bjSeatCount < 6) {
+        const addedIdx = bjSeatCount;
+        bjSeatCount++;
+        if (bjSeats.length > 0) {
+          bjSeats.push(makeFreshSeatObject(addedIdx, bjSeatCount, true));
+        }
+      }
+      if (!roomCode) {
+        roomCode = generateRoomCode();
+        const u = new URL(window.location.href);
+        u.searchParams.set('game', 'remi-21');
+        u.searchParams.set('room', roomCode);
+        window.history.replaceState({}, '', u.toString());
+        setupRoomConnection(roomCode);
+      }
+      if (mySeatIndex === null) {
+        assignInitialAvailableSeat(0);
+      }
+      broadcastSeatClaim();
+      const inviteUrl = buildInviteLink(roomCode);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl).catch(() => {});
+      }
+      const waMsg = `Yuk main Blackjack 21 bareng di mejaku (Kode: ${roomCode})! Kursi sudah ditambah. Klik link ini:\n${inviteUrl}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
+      bjStatusMsg = `Kursi ditambah (${bjSeatCount}P) & link undangan meja ${roomCode} disalin!`;
+      renderBlackjack();
+      broadcastBjSnapshot();
     }
 
     function buildInviteLink(code) {
@@ -835,7 +973,17 @@
             if (bjSeatClaims[k] === data.clientId) delete bjSeatClaims[k];
           });
           if (data.seatIndex !== null && data.seatIndex !== undefined) {
+            if (data.seatIndex >= bjSeatCount && bjSeatCount < 6) {
+              while (bjSeatCount <= data.seatIndex && bjSeatCount < 6) {
+                const idx = bjSeatCount++;
+                if (bjSeats.length > 0) bjSeats.push(makeFreshSeatObject(idx, bjSeatCount, false));
+              }
+            }
             bjSeatClaims[String(data.seatIndex)] = data.clientId;
+            if (bjSeats[data.seatIndex]) {
+              bjSeats[data.seatIndex].isBot = false;
+              bjSeats[data.seatIndex].name = getSeatDisplayName(data.seatIndex, bjSeatCount);
+            }
           }
           if (mySeatIndex !== null && getSeatClaimedByOther(mySeatIndex)) {
             assignInitialAvailableSeat(0);
@@ -844,10 +992,15 @@
         }
       } else if (data.type === 'bj-release') {
         if (data.clientId) {
-          Object.keys(bjSeatClaims).forEach(k => {
-            if (bjSeatClaims[k] === data.clientId) delete bjSeatClaims[k];
-          });
-          if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
+          const releasedSeats = Object.keys(bjSeatClaims)
+            .filter(k => bjSeatClaims[k] === data.clientId)
+            .map(k => parseInt(k, 10));
+          releasedSeats.forEach(k => delete bjSeatClaims[String(k)]);
+          releasedSeats.sort((a, b) => b - a).forEach(sIdx => handlePlayerDepartureAtSeat(sIdx));
+          if (currentGame && currentGame.id === 'remi-21') {
+            renderBlackjack();
+            scheduleBotTurnIfNeeded();
+          }
         }
       }
     }
@@ -864,6 +1017,7 @@
       applyingRemoteSync = true;
       bjSeatCount = state.bjSeatCount || 2;
       bjBetAmount = state.bjBetAmount || 10;
+      bjLeaveBehavior = state.bjLeaveBehavior || bjLeaveBehavior;
       bjSeats = state.bjSeats || [];
       bjDealer = state.bjDealer || [];
       bjTurnSeat = state.bjTurnSeat || 0;
@@ -883,6 +1037,7 @@
       syncBjSummaryScore();
       if (currentGame && currentGame.id === 'remi-21') {
         renderBlackjack();
+        scheduleBotTurnIfNeeded();
       }
       applyingRemoteSync = false;
     }
@@ -916,12 +1071,15 @@
         conn.on('open', () => {
           if (!peerConns.includes(conn)) peerConns.push(conn);
           onlineStatus = `Online · Meja ${code} (${peerConns.length + 1} perangkat)`;
+          if (mySeatIndex === null || getSeatClaimedByOther(mySeatIndex)) {
+            assignInitialAvailableSeat(1);
+          }
           broadcastSeatClaim();
           if (currentGame && currentGame.id === 'remi-21') {
             renderBlackjack();
             sendOnlinePacket({
               type: 'bj-state',
-              bjSeatCount, bjBetAmount, bjSeats, bjDealer,
+              bjSeatCount, bjBetAmount, bjLeaveBehavior, bjSeats, bjDealer,
               bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames,
               bjSeatClaims
             });
@@ -963,27 +1121,6 @@
       sendOnlinePacket({ type: 'bj-release', clientId: myClientId });
     });
 
-    function createAndCopyInviteLink() {
-      if (mySeatIndex === null) assignInitialAvailableSeat(0);
-      if (!roomCode) {
-        roomCode = generateRoomCode();
-        const u = new URL(window.location.href);
-        u.searchParams.set('game', 'remi-21');
-        u.searchParams.set('room', roomCode);
-        window.history.replaceState({}, '', u.toString());
-        setupRoomConnection(roomCode);
-      }
-      broadcastSeatClaim();
-      const inviteUrl = buildInviteLink(roomCode);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(inviteUrl).catch(() => {});
-      }
-      const waMsg = `Yuk main Blackjack 21 bareng di mejaku (Kode: ${roomCode})! Klik link undangan ini:\n${inviteUrl}`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
-      bjStatusMsg = `Link undangan meja ${roomCode} disalin! Kursi kamu dikunci agar tidak kembar.`;
-      renderBlackjack();
-    }
-
     function selectMySeat(idxOrNull) {
       if (idxOrNull !== null && getSeatClaimedByOther(idxOrNull)) {
         playLoseSound();
@@ -991,41 +1128,33 @@
         renderBlackjack();
         return;
       }
+      const prevSeat = mySeatIndex;
       mySeatIndex = idxOrNull;
       syncMyClaimInMap();
       broadcastSeatClaim();
       playTone(560, 0.05, 'triangle', 0.05);
-      if (mySeatIndex === null) {
-        bjStatusMsg = 'Kursi dilepas (semua kursi bisa dikontrol di layar ini).';
-      } else {
+      if (idxOrNull === null && prevSeat !== null) {
+        handlePlayerDepartureAtSeat(prevSeat);
+        broadcastBjSnapshot();
+      } else if (idxOrNull !== null && bjSeats[idxOrNull] && bjSeats[idxOrNull].isBot) {
+        bjSeats[idxOrNull].isBot = false;
+        bjSeats[idxOrNull].name = getSeatDisplayName(idxOrNull, bjSeatCount);
+        bjStatusMsg = `Kamu mengambil alih kursi ${bjSeats[idxOrNull].name} dari Bot.`;
+        broadcastBjSnapshot();
+      } else if (mySeatIndex !== null) {
         bjStatusMsg = `Kursi kamu dikunci ke ${getSeatDisplayName(mySeatIndex, bjSeatCount)}.`;
       }
       renderBlackjack();
+      scheduleBotTurnIfNeeded();
     }
 
     function isMyTurnToAct() {
       if (bjPhase !== 'playing') return false;
+      const seat = bjSeats[bjTurnSeat];
+      if (seat && seat.isBot) return false;
       if (mySeatIndex === null) return true;
       return bjTurnSeat === mySeatIndex;
     }
-
-    // State umum
-    let hlCard = null;
-    let threeCards = [];
-    let lastDice = [3, 4];
-    let botDice = [2, 3];
-
-    // State Blackjack 1-6 Pemain + Nama Custom + Taruhan 10/25/50 + Split
-    let bjSeatCount = 2;
-    let bjBetAmount = 10;
-    let bjCustomNames = loadSavedNames();
-    let bjEditingNames = false;
-    let bjSeats = [];
-    let bjDealer = [];
-    let bjTurnSeat = 0;
-    let bjTurnHand = 0;
-    let bjPhase = 'playing';
-    let bjStatusMsg = '';
 
     function loadSavedNames() {
       const defaults = ['Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4', 'Pemain 5', 'Pemain 6'];
@@ -1045,6 +1174,9 @@
     }
 
     function getSeatDisplayName(idx, totalSeats) {
+      if (bjSeats[idx] && bjSeats[idx].isBot) {
+        return `Bot ${idx + 1}`;
+      }
       if (totalSeats === 1) {
         const custom = bjCustomNames[0];
         return (custom && custom !== 'Pemain 1') ? custom : 'Kamu';
@@ -1188,6 +1320,18 @@
     }
 
     function showCatalog() {
+      if (botStepTimer) {
+        clearTimeout(botStepTimer);
+        botStepTimer = null;
+      }
+      if (currentGame && currentGame.id === 'remi-21' && mySeatIndex !== null) {
+        const leftSeat = mySeatIndex;
+        mySeatIndex = null;
+        syncMyClaimInMap();
+        broadcastSeatClaim();
+        handlePlayerDepartureAtSeat(leftSeat);
+        broadcastBjSnapshot();
+      }
       currentGame = null;
       isAnimating = false;
       bjEditingNames = false;
@@ -1315,7 +1459,7 @@
     function broadcastBjSnapshot() {
       sendOnlinePacket({
         type: 'bj-state',
-        bjSeatCount, bjBetAmount, bjSeats, bjDealer,
+        bjSeatCount, bjBetAmount, bjLeaveBehavior, bjSeats, bjDealer,
         bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames,
         bjSeatClaims
       });
@@ -1336,7 +1480,9 @@
       }
       saveNames();
       bjSeats.forEach((seat, idx) => {
-        seat.name = getSeatDisplayName(idx, bjSeatCount);
+        if (!seat.isBot) {
+          seat.name = getSeatDisplayName(idx, bjSeatCount);
+        }
       });
       bjEditingNames = false;
       playTone(620, 0.06, 'triangle', 0.06);
@@ -1374,18 +1520,27 @@
     }
 
     function dealBlackjackRound(resetTotals = false) {
-      const prevTotals = bjSeats.map(s => s.totalPts);
-      bjSeats = Array.from({ length: bjSeatCount }, (_, idx) => ({
-        name: getSeatDisplayName(idx, bjSeatCount),
-        totalPts: resetTotals ? 0 : (prevTotals[idx] || 0),
-        hands: [{
-          cards: [drawCard(false), drawCard(false)],
-          baseBet: bjBetAmount,
-          betMult: 1,
-          done: false,
-          resultText: ''
-        }]
-      }));
+      if (botStepTimer) {
+        clearTimeout(botStepTimer);
+        botStepTimer = null;
+      }
+      const prevSeats = bjSeats;
+      bjSeats = Array.from({ length: bjSeatCount }, (_, idx) => {
+        const prev = prevSeats[idx];
+        const isBot = prev ? !!prev.isBot : false;
+        return {
+          name: isBot ? `Bot ${idx + 1}` : getSeatDisplayName(idx, bjSeatCount),
+          isBot,
+          totalPts: resetTotals ? 0 : (prev ? prev.totalPts : 0),
+          hands: [{
+            cards: [drawCard(false), drawCard(false)],
+            baseBet: bjBetAmount,
+            betMult: 1,
+            done: false,
+            resultText: ''
+          }]
+        };
+      });
       bjDealer = [drawCard(false), drawCard(false)];
       bjTurnSeat = 0;
       bjTurnHand = 0;
@@ -1395,6 +1550,7 @@
       syncBjSummaryScore();
       renderBlackjack();
       broadcastBjSnapshot();
+      scheduleBotTurnIfNeeded();
     }
 
     function syncBjSummaryScore() {
@@ -1440,6 +1596,10 @@
     }
 
     function settleBlackjackDealer() {
+      if (botStepTimer) {
+        clearTimeout(botStepTimer);
+        botStepTimer = null;
+      }
       bjPhase = 'settled';
       while (bjTotal(bjDealer) < 17) {
         bjDealer.push(drawCard(true));
@@ -1477,6 +1637,49 @@
       broadcastBjSnapshot();
     }
 
+    function scheduleBotTurnIfNeeded() {
+      if (botStepTimer) {
+        clearTimeout(botStepTimer);
+        botStepTimer = null;
+      }
+      if (!currentGame || currentGame.id !== 'remi-21' || bjPhase !== 'playing') return;
+      const seat = bjSeats[bjTurnSeat];
+      const hand = getActiveBjHand();
+      if (!seat || !seat.isBot || !hand || hand.done) return;
+
+      botStepTimer = setTimeout(() => {
+        if (!currentGame || currentGame.id !== 'remi-21' || bjPhase !== 'playing') return;
+        const curSeat = bjSeats[bjTurnSeat];
+        const curHand = getActiveBjHand();
+        if (!curSeat || !curSeat.isBot || !curHand || curHand.done) return;
+
+        const sum = bjTotal(curHand.cards);
+        if (sum < 17) {
+          curHand.cards.push(drawCard(true));
+          const afterSum = bjTotal(curHand.cards);
+          if (afterSum > 21) {
+            curHand.done = true;
+            curHand.resultText = `Bust (${afterSum})`;
+            bjStatusMsg = `${curSeat.name} Bust (${afterSum}).`;
+            advanceBjTurn();
+          } else if (afterSum === 21) {
+            curHand.done = true;
+            bjStatusMsg = `${curSeat.name} 21!`;
+            advanceBjTurn();
+          } else {
+            bjStatusMsg = `${curSeat.name} ambil kartu (${afterSum}).`;
+          }
+        } else {
+          curHand.done = true;
+          bjStatusMsg = `${curSeat.name} tahan di ${sum}.`;
+          advanceBjTurn();
+        }
+        renderBlackjack();
+        broadcastBjSnapshot();
+        scheduleBotTurnIfNeeded();
+      }, 520);
+    }
+
     function bjHit() {
       if (!isMyTurnToAct()) return;
       const seat = bjSeats[bjTurnSeat];
@@ -1498,6 +1701,7 @@
       }
       renderBlackjack();
       broadcastBjSnapshot();
+      scheduleBotTurnIfNeeded();
     }
 
     function bjStand() {
@@ -1508,6 +1712,7 @@
       advanceBjTurn();
       renderBlackjack();
       broadcastBjSnapshot();
+      scheduleBotTurnIfNeeded();
     }
 
     function bjDouble() {
@@ -1530,6 +1735,7 @@
       advanceBjTurn();
       renderBlackjack();
       broadcastBjSnapshot();
+      scheduleBotTurnIfNeeded();
     }
 
     function bjSplit() {
@@ -1556,6 +1762,7 @@
       }
       renderBlackjack();
       broadcastBjSnapshot();
+      scheduleBotTurnIfNeeded();
     }
 
     function renderBlackjack() {
@@ -1611,9 +1818,10 @@
         const isCurrentSeat = bjPhase === 'playing' && sIdx === bjTurnSeat;
         const isMine = mySeatIndex === sIdx;
         const takenByOther = !isMine && getSeatClaimedByOther(sIdx);
-        const badgeHtml = isMine
-          ? '<span class="mine-tag">Kursi Kamu</span>'
-          : (takenByOther ? '<span class="taken-tag">Dipakai</span>' : '');
+        let badgeHtml = '';
+        if (seat.isBot) badgeHtml = '<span class="bot-tag">🤖 Bot</span>';
+        else if (isMine) badgeHtml = '<span class="mine-tag">Kursi Kamu</span>';
+        else if (takenByOther) badgeHtml = '<span class="taken-tag">Dipakai</span>';
 
         const handsHtml = seat.hands.map((h, hIdx) => {
           const sum = bjTotal(h.cards);
@@ -1645,18 +1853,21 @@
       }).join('');
 
       const turnLockNotice = bjPhase === 'playing' && !myTurn && activeSeat
-        ? `Menunggu giliran ${activeSeat.name} (kursi kamu terkunci).`
+        ? (activeSeat.isBot
+          ? `${activeSeat.name} sedang bermain otomatis...`
+          : `Menunggu giliran ${activeSeat.name} (kursi kamu terkunci).`)
         : bjStatusMsg;
 
       document.getElementById('tableFelt').innerHTML = `
         <div class="seat-bar">
           <span class="room-pill">${onlineStatus}</span>
-          <button class="seat-btn" onclick="createAndCopyInviteLink()">🔗 Undang Teman (WA)</button>
+          <button class="seat-btn" onclick="addSeatManualOnInvite()">🔗 +Kursi &amp; Undang (WA)</button>
         </div>
         <div class="seat-bar">
           <span style="font-size:0.74rem;color:#cbd5e1;">Pemain:</span>
           ${seatCountButtons}
           <button class="seat-btn" onclick="toggleNameEditor()">✏️ Edit Nama</button>
+          <button class="seat-btn" onclick="toggleLeaveBehavior()">${bjLeaveBehavior === 'bot' ? '🤖 Keluar: Bot' : '➖ Keluar: Kurangi'}</button>
         </div>
         <div class="seat-bar">
           <span style="font-size:0.74rem;color:#cbd5e1;">Kursi Saya:</span>
@@ -1698,7 +1909,7 @@
 
       const id = currentGame.id;
       if (id === 'remi-21') {
-        bjSeatCount = isTwoPlayers ? 2 : bjSeatCount;
+        bjSeatCount = isTwoPlayers ? Math.max(2, bjSeatCount) : bjSeatCount;
         dealBlackjackRound(true);
       } else if (id === 'remi-highlow') {
         hlCard = drawCard(false);
