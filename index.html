@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Remi &amp; Dadu Club - 11 Game Acak</title>
+  <style>
+    :root {
+      --bg-dark: #050d0b;
+      --panel-bg: rgba(11, 27, 22, 0.9);
+      --card-bg: rgba(16, 38, 31, 0.92);
+      --line: rgba(167, 243, 208, 0.16);
+      --text: #f0fdf4;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --gold: #fbbf24;
+      --wa: #22c55e;
+      --sky: #38bdf8;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 18% 14%, rgba(16, 185, 129, 0.24), transparent 42%),
+        radial-gradient(circle at 85% 18%, rgba(251, 191, 36, 0.16), transparent 45%),
+        radial-gradient(circle at 50% 92%, rgba(56, 189, 248, 0.14), transparent 52%),
+        repeating-linear-gradient(45deg, rgba(167, 243, 208, 0.025) 0px, rgba(167, 243, 208, 0.025) 2px, transparent 2px, transparent 18px),
+        repeating-linear-gradient(-45deg, rgba(251, 191, 36, 0.02) 0px, rgba(251, 191, 36, 0.02) 2px, transparent 2px, transparent 18px);
+      padding: 14px;
+    }
+
+    .wrap { max-width: 520px; margin: 0 auto; }
+
+    .hero {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.32rem; letter-spacing: -0.01em; }
+    .sub { margin: 0; color: var(--muted); font-size: 0.83rem; line-height: 1.35; }
+
+    .actions-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: #132e26;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.muted {
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fca5a5;
+    }
+    .btn-random {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1c1100;
+      border: none;
+    }
+    .btn-emerald {
+      background: var(--emerald);
+      color: #041c14;
+      border: none;
+    }
+    .btn-sky {
+      background: var(--sky);
+      color: #041624;
+      border: none;
+    }
+    .btn-wa {
+      background: var(--wa);
+      color: #052e16;
+      border: none;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(15, 34, 28, 0.85);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--emerald);
+      color: #d1fae5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .game-card {
+      background: var(--card-bg);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: left;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .game-card:hover { border-color: rgba(251, 191, 36, 0.55); }
+    .game-card:active { transform: scale(0.98); }
+    .card-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .tag {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .tag-remi { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+    .tag-dadu { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+    .best-badge { font-size: 0.74rem; font-weight: 800; color: var(--gold); }
+    .game-title { font-size: 0.94rem; font-weight: 800; }
+    .game-desc { font-size: 0.74rem; color: var(--muted); line-height: 1.32; }
+
+    /* Arena Main */
+    .arena {
+      display: none;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .arena-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .arena-title { font-size: 1.05rem; font-weight: 800; }
+    .arena-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .table-felt {
+      background: radial-gradient(circle at center, #0e3b2b, #061c14);
+      border: 1px solid rgba(167, 243, 208, 0.22);
+      border-radius: 14px;
+      padding: 16px 12px;
+      min-height: 230px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    @keyframes cardFlipIn {
+      0% { transform: perspective(600px) rotateY(82deg) scale(0.92); opacity: 0.35; }
+      65% { transform: perspective(600px) rotateY(-10deg) scale(1.03); opacity: 1; }
+      100% { transform: perspective(600px) rotateY(0deg) scale(1); opacity: 1; }
+    }
+
+    .cards-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .card-ui {
+      width: 82px;
+      height: 114px;
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      user-select: none;
+      font-weight: 800;
+      animation: cardFlipIn 0.34s ease-out;
+    }
+    .card-ui.red { color: #dc2626; }
+    .card-ui .top { font-size: 0.84rem; line-height: 1.05; }
+    .card-ui .mid { text-align: center; font-size: 1.75rem; line-height: 1; }
+    .card-ui .bot { font-size: 0.84rem; transform: rotate(180deg); align-self: flex-end; line-height: 1.05; }
+
+    @keyframes diceShake {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      25% { transform: translate(-4px, -3px) rotate(-12deg) scale(1.06); }
+      50% { transform: translate(4px, 2px) rotate(11deg) scale(1.06); }
+      75% { transform: translate(-3px, 3px) rotate(-8deg) scale(1.04); }
+      100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    }
+
+    .dice-row { display: flex; gap: 14px; justify-content: center; }
+    .die-ui {
+      width: 74px;
+      height: 74px;
+      background: #fffbeb;
+      color: #111827;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      font-weight: 900;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.42);
+      border: 2px solid #fde68a;
+    }
+    .die-ui.rolling {
+      animation: diceShake 0.24s infinite;
+      background: #fef3c7;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      max-width: 360px;
+    }
+    .choice-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .status-box {
+      width: 100%;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #d1fae5;
+      min-height: 22px;
+    }
+
+    .score-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      font-size: 0.88rem;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .gold { color: var(--gold); font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Remi &amp; Dadu Club · 11 Game</h1>
+      <p class="sub">Game remi &amp; dadu ringan, suara opsional, animasi kocok &amp; balik kartu, high score &amp; share WA.</p>
+      <div class="actions-bar">
+        <button class="btn btn-random" onclick="playRandomGame()">🎲 Main Game Acak</button>
+        <button id="muteBtn" class="btn" onclick="toggleMute()">🔊 Suara: ON</button>
+        <button class="btn btn-wa" onclick="shareHubWA()">Share Web ke WA</button>
+        <button class="btn" onclick="showCatalog()">Katalog</button>
+      </div>
+    </div>
+
+    <div id="catalogView">
+      <div class="filter-row">
+        <button class="pill active" id="flt-all" onclick="setFilter('all')">Semua (11)</button>
+        <button class="pill" id="flt-remi" onclick="setFilter('remi')">Kartu Remi (6)</button>
+        <button class="pill" id="flt-dadu" onclick="setFilter('dadu')">Dadu (5)</button>
+      </div>
+      <div id="catalogGrid" class="grid"></div>
+    </div>
+
+    <div id="arenaView" class="arena">
+      <div class="arena-head">
+        <div class="arena-title" id="arenaTitle">Game</div>
+        <div class="arena-btns">
+          <button class="btn btn-random" onclick="playRandomGame()">🎲 Acak</button>
+          <button class="btn btn-wa" onclick="shareCurrentGameWA()">Share WA</button>
+          <button class="btn btn-emerald" onclick="resetCurrentGame()">Ulang</button>
+          <button class="btn" onclick="showCatalog()">Katalog</button>
+        </div>
+      </div>
+
+      <div id="tableFelt" class="table-felt"></div>
+
+      <div class="score-strip">
+        <span>Skor Ronde Ini: <strong id="curScore">0</strong></span>
+        <span class="gold">High Score: <strong id="bestScore">0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAMES = [
+      { id: 'remi-highlow', name: 'Remi High-Low', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak kartu berikutnya lebih tinggi atau rendah (A=1 s/d K=13).' },
+      { id: 'remi-21', name: 'Blackjack 21', type: 'remi', tag: 'Kartu Remi', desc: 'Dekati angka 21 tanpa lewat, lalu kalahkan nilai dealer.' },
+      { id: 'remi-color', name: 'Remi Merah / Hitam', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak warna kartu berikutnya: Merah (♥ ♦) atau Hitam (♠ ♣).' },
+      { id: 'dadu-highlow', name: 'Dadu High-Low', type: 'dadu', tag: 'Dadu', desc: 'Lempar 2 dadu—tebak jumlahnya Tinggi (8–12) atau Rendah (2–6).' },
+      { id: 'dadu-parity', name: 'Dadu Genap / Ganjil', type: 'dadu', tag: 'Dadu', desc: 'Lempar 2 dadu dan tebak total titiknya Genap atau Ganjil.' },
+      { id: 'dadu-lucky7', name: 'Dadu 7 atau 11', type: 'dadu', tag: 'Dadu', desc: 'Lempar 2 dadu—tebak hasilnya pas 7/11 atau Angka Lain.' },
+      { id: 'remi-three-high', name: 'Remi 3 Kartu Tertinggi', type: 'remi', tag: 'Kartu Remi', desc: '3 kartu dibuka—tebak posisi kartu terbesar (Kiri, Tengah, Kanan).' },
+      { id: 'remi-suit', name: 'Remi Tebak Suit', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak simbol kartu berikutnya: ♠, ♥, ♦, atau ♣.' },
+      { id: 'remi-target8', name: 'Remi Target 8+', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak nilai kartu berikutnya 8 ke atas (8–K) atau di bawah 8 (A–7).' },
+      { id: 'dadu-pick1', name: 'Dadu Tebak Angka (1–6)', type: 'dadu', tag: 'Dadu', desc: 'Pilih 1 angka dadu (1–6); menang jika muncul di salah satu dadu!' },
+      { id: 'dadu-vs-bot', name: 'Dadu Adu Lawan Bot', type: 'dadu', tag: 'Dadu', desc: 'Adu total 2 dadu kamu melawan Bot—siapa lebih besar dia menang.' }
+    ];
+
+    // Efek Suara Ringan Opsional (Web Audio API)
+    let soundOn = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!soundOn) return null;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration, type = 'sine', gainVal = 0.07, slideTo = null) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (_) {}
+    }
+
+    function playCardFlipSound() {
+      playTone(340, 0.055, 'triangle', 0.06, 620);
+    }
+
+    function playDiceTickSound() {
+      playTone(230 + Math.random() * 140, 0.035, 'square', 0.035);
+    }
+
+    function playDiceLandSound() {
+      playTone(150, 0.09, 'sine', 0.08, 85);
+    }
+
+    function playWinSound() {
+      playTone(587, 0.07, 'triangle', 0.065);
+      setTimeout(() => playTone(784, 0.09, 'sine', 0.065), 65);
+    }
+
+    function playLoseSound() {
+      playTone(220, 0.14, 'sawtooth', 0.06, 130);
+    }
+
+    function toggleMute() {
+      soundOn = !soundOn;
+      const btn = document.getElementById('muteBtn');
+      btn.textContent = soundOn ? '🔊 Suara: ON' : '🔇 Suara: OFF';
+      btn.classList.toggle('muted', !soundOn);
+      if (soundOn) playTone(620, 0.06, 'triangle', 0.06);
+    }
+
+    const SUITS = [
+      { sym: '♠', red: false },
+      { sym: '♣', red: false },
+      { sym: '♥', red: true },
+      { sym: '♦', red: true }
+    ];
+    const RANKS = [
+      { label: 'A', val: 1 },
+      { label: '2', val: 2 },
+      { label: '3', val: 3 },
+      { label: '4', val: 4 },
+      { label: '5', val: 5 },
+      { label: '6', val: 6 },
+      { label: '7', val: 7 },
+      { label: '8', val: 8 },
+      { label: '9', val: 9 },
+      { label: '10', val: 10 },
+      { label: 'J', val: 11 },
+      { label: 'Q', val: 12 },
+      { label: 'K', val: 13 }
+    ];
+
+    const PREFIX = 'remi_dadu_best_v2_';
+    let filterType = 'all';
+    let currentGame = null;
+    let score = 0;
+    let isAnimating = false;
+    let flipKey = 1;
+
+    let hlCard = null;
+    let bjPlayer = [];
+    let bjDealer = [];
+    let bjEnded = false;
+    let threeCards = [];
+    let lastDice = [3, 4];
+    let botDice = [2, 3];
+
+    function getBest(id) {
+      const n = parseInt(localStorage.getItem(PREFIX + id) || '0', 10);
+      return Number.isNaN(n) ? 0 : n;
+    }
+
+    function setBest(id, val) {
+      localStorage.setItem(PREFIX + id, String(val));
+    }
+
+    function addPoints(pts) {
+      score += pts;
+      document.getElementById('curScore').textContent = score;
+      playWinSound();
+      if (currentGame && score > getBest(currentGame.id)) {
+        setBest(currentGame.id, score);
+        document.getElementById('bestScore').textContent = getBest(currentGame.id);
+        renderCatalog();
+      }
+    }
+
+    function resetRoundScore() {
+      score = 0;
+      document.getElementById('curScore').textContent = score;
+      playLoseSound();
+    }
+
+    function shareHubWA() {
+      const top = [...GAMES].sort((a, b) => getBest(b.id) - getBest(a.id))[0];
+      const msg = `Main 11 game kartu remi & dadu di Remi & Dadu Club! High score terbaikku di ${top.name}: ${getBest(top.id)}. Coba di sini: ${window.location.href}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    }
+
+    function shareCurrentGameWA() {
+      if (!currentGame) return shareHubWA();
+      const best = getBest(currentGame.id);
+      const msg = `Skorku di ${currentGame.name}: ${score} (High Score: ${best})! Berani kalahkan? Main di sini: ${window.location.href}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    }
+
+    function setFilter(type) {
+      filterType = type;
+      ['all', 'remi', 'dadu'].forEach(t => {
+        document.getElementById('flt-' + t).classList.toggle('active', t === type);
+      });
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const list = filterType === 'all' ? GAMES : GAMES.filter(g => g.type === filterType);
+      document.getElementById('catalogGrid').innerHTML = list.map(g => `
+        <button class="game-card" onclick="openGame('${g.id}')">
+          <div class="card-meta">
+            <span class="tag ${g.type === 'remi' ? 'tag-remi' : 'tag-dadu'}">${g.tag}</span>
+            <span class="best-badge">Best: ${getBest(g.id)}</span>
+          </div>
+          <div>
+            <div class="game-title">${g.name}</div>
+            <div class="game-desc">${g.desc}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function showCatalog() {
+      currentGame = null;
+      isAnimating = false;
+      document.getElementById('arenaView').style.display = 'none';
+      document.getElementById('catalogView').style.display = 'block';
+      renderCatalog();
+    }
+
+    function playRandomGame() {
+      if (isAnimating) return;
+      const pool = currentGame ? GAMES.filter(g => g.id !== currentGame.id) : GAMES;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      openGame(picked.id);
+    }
+
+    function openGame(id) {
+      const found = GAMES.find(g => g.id === id);
+      if (!found) return;
+      currentGame = found;
+      document.getElementById('catalogView').style.display = 'none';
+      document.getElementById('arenaView').style.display = 'block';
+      document.getElementById('arenaTitle').textContent = found.name;
+      resetCurrentGame();
+    }
+
+    function drawCard(withSound = true) {
+      const s = SUITS[Math.floor(Math.random() * SUITS.length)];
+      const r = RANKS[Math.floor(Math.random() * RANKS.length)];
+      flipKey++;
+      if (withSound) playCardFlipSound();
+      return { rank: r.label, val: r.val, suit: s.sym, red: s.red, key: flipKey };
+    }
+
+    function cardHtml(c) {
+      return `
+        <div class="card-ui ${c.red ? 'red' : ''}" data-k="${c.key}">
+          <div class="top">${c.rank}<br>${c.suit}</div>
+          <div class="mid">${c.suit}</div>
+          <div class="bot">${c.rank}<br>${c.suit}</div>
+        </div>
+      `;
+    }
+
+    function rollDicePair() {
+      return [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
+    }
+
+    function animateDiceRoll(onFinish, includeBot = false) {
+      if (isAnimating) return;
+      isAnimating = true;
+      let ticks = 0;
+      const interval = setInterval(() => {
+        ticks++;
+        lastDice = rollDicePair();
+        if (includeBot) botDice = rollDicePair();
+        playDiceTickSound();
+        renderDiceRolling(includeBot);
+        if (ticks >= 7) {
+          clearInterval(interval);
+          lastDice = rollDicePair();
+          if (includeBot) botDice = rollDicePair();
+          playDiceLandSound();
+          isAnimating = false;
+          onFinish();
+        }
+      }, 65);
+    }
+
+    function renderDiceRolling(includeBot) {
+      const felt = document.getElementById('tableFelt');
+      if (includeBot) {
+        felt.innerHTML = `
+          <div style="font-size:0.78rem;color:#a7f3d0;">Dadu Kamu</div>
+          <div class="dice-row">
+            <div class="die-ui rolling">${lastDice[0]}</div>
+            <div class="die-ui rolling">${lastDice[1]}</div>
+          </div>
+          <div style="font-size:0.78rem;color:#fde68a;">Dadu Bot</div>
+          <div class="dice-row">
+            <div class="die-ui rolling">${botDice[0]}</div>
+            <div class="die-ui rolling">${botDice[1]}</div>
+          </div>
+          <div class="status-box">Mengocok dadu...</div>
+        `;
+      } else {
+        felt.innerHTML = `
+          <div class="dice-row">
+            <div class="die-ui rolling">${lastDice[0]}</div>
+            <div class="die-ui rolling">${lastDice[1]}</div>
+          </div>
+          <div class="status-box">Mengocok dadu...</div>
+        `;
+      }
+    }
+
+    function bjTotal(hand) {
+      let total = 0;
+      let aces = 0;
+      for (const c of hand) {
+        if (c.rank === 'A') {
+          total += 11;
+          aces++;
+        } else if (['K', 'Q', 'J'].includes(c.rank)) {
+          total += 10;
+        } else {
+          total += c.val;
+        }
+      }
+      while (total > 21 && aces > 0) {
+        total -= 10;
+        aces--;
+      }
+      return total;
+    }
+
+    function resetCurrentGame() {
+      if (!currentGame) return;
+      isAnimating = false;
+      score = 0;
+      document.getElementById('curScore').textContent = score;
+      document.getElementById('bestScore').textContent = getBest(currentGame.id);
+
+      const id = currentGame.id;
+      if (id === 'remi-highlow') {
+        hlCard = drawCard(false);
+        renderHighLow('Tebak kartu berikutnya lebih tinggi atau rendah.');
+      } else if (id === 'remi-21') {
+        bjPlayer = [drawCard(false), drawCard(false)];
+        bjDealer = [drawCard(false), drawCard(false)];
+        bjEnded = false;
+        playCardFlipSound();
+        renderBlackjack('Ambil kartu lagi atau Tahan untuk mengadu dengan dealer.');
+      } else if (id === 'remi-color') {
+        hlCard = drawCard(false);
+        renderRemiColor('Tebak warna kartu berikutnya: Merah atau Hitam.');
+      } else if (id === 'remi-three-high') {
+        threeCards = [drawCard(false), drawCard(false), drawCard(false)];
+        playCardFlipSound();
+        renderThreeHigh('Pilih kartu mana yang nilainya paling tinggi (A=1 s/d K=13).');
+      } else if (id === 'remi-suit') {
+        hlCard = drawCard(false);
+        renderRemiSuit('Tebak simbol (suit) kartu berikutnya: ♠, ♥, ♦, atau ♣.');
+      } else if (id === 'remi-target8') {
+        hlCard = drawCard(false);
+        renderRemiTarget8('Tebak nilai kartu berikutnya: 8 ke Atas (8–K) atau Di Bawah 8 (A–7).');
+      } else if (id === 'dadu-highlow') {
+        renderDiceHighLow('Lempar 2 dadu: tebak jumlahnya Tinggi (8–12) atau Rendah (2–6).');
+      } else if (id === 'dadu-parity') {
+        renderDiceParity('Lempar 2 dadu dan tebak total titiknya Genap atau Ganjil.');
+      } else if (id === 'dadu-lucky7') {
+        renderDiceLucky7('Lempar 2 dadu: tebak totalnya pas 7/11 atau Angka Lain.');
+      } else if (id === 'dadu-pick1') {
+        renderDicePick1('Pilih 1 angka (1–6); menang jika muncul di salah satu dadu.');
+      } else if (id === 'dadu-vs-bot') {
+        renderDiceVsBot('Klik Lempar Dadu untuk mengadu total 2 dadu melawan Bot.');
+      }
+    }
+
+    function renderHighLow(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="choice-grid">
+          <button class="btn btn-emerald" onclick="stepHighLow('high')">Lebih Tinggi ▲</button>
+          <button class="btn btn-sky" onclick="stepHighLow('low')">Lebih Rendah ▼</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepHighLow(dir) {
+      const next = drawCard(true);
+      const prevVal = hlCard.val;
+      hlCard = next;
+      if (next.val === prevVal) {
+        renderHighLow(`Seri (${next.rank}${next.suit})! Coba tebak lagi.`);
+        return;
+      }
+      const win = (dir === 'high' && next.val > prevVal) || (dir === 'low' && next.val < prevVal);
+      if (win) {
+        addPoints(10);
+        renderHighLow(`Benar! Keluar ${next.rank}${next.suit} (+10 poin).`);
+      } else {
+        resetRoundScore();
+        renderHighLow(`Meleset! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+      }
+    }
+
+    function renderBlackjack(msg) {
+      const pSum = bjTotal(bjPlayer);
+      const dSum = bjTotal(bjDealer);
+      document.getElementById('tableFelt').innerHTML = `
+        <div style="font-size:0.78rem;color:#a7f3d0;">Kartu Kamu (Total: <strong>${pSum}</strong>)</div>
+        <div class="cards-row">${bjPlayer.map(cardHtml).join('')}</div>
+        <div style="font-size:0.78rem;color:#fde68a;">Dealer (${bjEnded ? 'Total: ' + dSum : 'Tertutup'})</div>
+        <div class="cards-row">${bjEnded ? bjDealer.map(cardHtml).join('') : cardHtml(bjDealer[0]) + `<div class="card-ui" style="background:#1e293b;color:#94a3b8;justify-content:center;align-items:center;animation:none;">?</div>`}</div>
+        <div class="choice-grid">
+          <button class="btn btn-emerald" onclick="bjHit()" ${bjEnded ? 'disabled' : ''}>Ambil Kartu</button>
+          <button class="btn btn-sky" onclick="bjStand()" ${bjEnded ? 'disabled' : ''}>Tahan</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function bjHit() {
+      if (bjEnded) return;
+      bjPlayer.push(drawCard(true));
+      const pSum = bjTotal(bjPlayer);
+      if (pSum > 21) {
+        bjEnded = true;
+        playLoseSound();
+        renderBlackjack(`Lewat 21 (${pSum})! Klik Ulang untuk ronde baru.`);
+      } else {
+        renderBlackjack(`Total kamu ${pSum}. Ambil lagi atau Tahan?`);
+      }
+    }
+
+    function bjStand() {
+      if (bjEnded) return;
+      bjEnded = true;
+      while (bjTotal(bjDealer) < 17) {
+        bjDealer.push(drawCard(true));
+      }
+      const pSum = bjTotal(bjPlayer);
+      const dSum = bjTotal(bjDealer);
+      if (dSum > 21 || pSum > dSum) {
+        addPoints(20);
+        renderBlackjack(`Kamu menang! (${pSum} vs ${dSum}) +20 poin.`);
+      } else if (pSum === dSum) {
+        addPoints(5);
+        renderBlackjack(`Seri (${pSum} vs ${dSum}) +5 poin.`);
+      } else {
+        playLoseSound();
+        renderBlackjack(`Dealer unggul (${pSum} vs ${dSum}). Klik Ulang untuk main lagi.`);
+      }
+    }
+
+    function renderRemiColor(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="choice-grid">
+          <button class="btn" style="background:#f43f5e;color:#fff;border:none;" onclick="stepRemiColor(true)">Merah (♥ ♦)</button>
+          <button class="btn" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;" onclick="stepRemiColor(false)">Hitam (♠ ♣)</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepRemiColor(pickRed) {
+      const next = drawCard(true);
+      hlCard = next;
+      if (next.red === pickRed) {
+        addPoints(10);
+        renderRemiColor(`Tepat! Keluar ${next.rank}${next.suit} (+10 poin).`);
+      } else {
+        resetRoundScore();
+        renderRemiColor(`Kurang pas! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+      }
+    }
+
+    function renderThreeHigh(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        <div class="cards-row">${threeCards.map(cardHtml).join('')}</div>
+        <div class="choice-3">
+          <button class="btn btn-emerald" onclick="stepThreeHigh(0)">Kiri</button>
+          <button class="btn btn-sky" onclick="stepThreeHigh(1)">Tengah</button>
+          <button class="btn btn-random" onclick="stepThreeHigh(2)">Kanan</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepThreeHigh(idx) {
+      const maxVal = Math.max(...threeCards.map(c => c.val));
+      const pickedVal = threeCards[idx].val;
+      const win = pickedVal === maxVal;
+      if (win) {
+        addPoints(15);
+        threeCards = [drawCard(true), drawCard(false), drawCard(false)];
+        renderThreeHigh('Mantap! Pilihanmu tertinggi (+15 poin). Ronde baru siap!');
+      } else {
+        resetRoundScore();
+        const bestCard = threeCards.find(c => c.val === maxVal);
+        threeCards = [drawCard(true), drawCard(false), drawCard(false)];
+        renderThreeHigh(`Kurang tepat! Kartu tertinggi tadi ${bestCard.rank}${bestCard.suit}.`);
+      }
+    }
+
+    function renderRemiSuit(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="choice-grid">
+          <button class="btn" onclick="stepRemiSuit('♠')">Sekop (♠)</button>
+          <button class="btn" style="color:#fda4af;" onclick="stepRemiSuit('♥')">Hati (♥)</button>
+          <button class="btn" style="color:#fda4af;" onclick="stepRemiSuit('♦')">Wajik (♦)</button>
+          <button class="btn" onclick="stepRemiSuit('♣')">Keriting (♣)</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepRemiSuit(suitSym) {
+      const next = drawCard(true);
+      hlCard = next;
+      if (next.suit === suitSym) {
+        addPoints(20);
+        renderRemiSuit(`Jitu! Keluar ${next.rank}${next.suit} (+20 poin).`);
+      } else {
+        resetRoundScore();
+        renderRemiSuit(`Belum kena! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+      }
+    }
+
+    function renderRemiTarget8(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="choice-grid">
+          <button class="btn btn-emerald" onclick="stepRemiTarget8(true)">8 ke Atas (8–K)</button>
+          <button class="btn btn-sky" onclick="stepRemiTarget8(false)">Di Bawah 8 (A–7)</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepRemiTarget8(pickHigh) {
+      const next = drawCard(true);
+      hlCard = next;
+      const isHigh = next.val >= 8;
+      if (isHigh === pickHigh) {
+        addPoints(10);
+        renderRemiTarget8(`Tepat! Keluar ${next.rank}${next.suit} (+10 poin).`);
+      } else {
+        resetRoundScore();
+        renderRemiTarget8(`Meleset! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+      }
+    }
+
+    function diceViewHtml(d) {
+      return `
+        <div class="dice-row">
+          <div class="die-ui">${d[0]}</div>
+          <div class="die-ui">${d[1]}</div>
+        </div>
+      `;
+    }
+
+    function renderDiceHighLow(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        ${diceViewHtml(lastDice)}
+        <div class="choice-grid">
+          <button class="btn btn-emerald" onclick="stepDiceHighLow('high')">Tinggi (8–12)</button>
+          <button class="btn btn-sky" onclick="stepDiceHighLow('low')">Rendah (2–6)</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepDiceHighLow(pick) {
+      animateDiceRoll(() => {
+        const sum = lastDice[0] + lastDice[1];
+        if (sum === 7) {
+          renderDiceHighLow(`Total dadu pas 7 (${lastDice[0]} + ${lastDice[1]}). Lempar lagi!`);
+          return;
+        }
+        const win = (pick === 'high' && sum > 7) || (pick === 'low' && sum < 7);
+        if (win) {
+          addPoints(10);
+          renderDiceHighLow(`Kena! Total ${sum} (${lastDice[0]} + ${lastDice[1]}) +10 poin.`);
+        } else {
+          resetRoundScore();
+          renderDiceHighLow(`Belum pas! Total ${sum} (${lastDice[0]} + ${lastDice[1]}). Skor ronde direset.`);
+        }
+      });
+    }
+
+    function renderDiceParity(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        ${diceViewHtml(lastDice)}
+        <div class="choice-grid">
+          <button class="btn btn-emerald" onclick="stepDiceParity(true)">Genap</button>
+          <button class="btn btn-sky" onclick="stepDiceParity(false)">Ganjil</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepDiceParity(pickEven) {
+      animateDiceRoll(() => {
+        const sum = lastDice[0] + lastDice[1];
+        const isEven = sum % 2 === 0;
+        if (isEven === pickEven) {
+          addPoints(10);
+          renderDiceParity(`Tepat! Total ${sum} (${isEven ? 'Genap' : 'Ganjil'}) +10 poin.`);
+        } else {
+          resetRoundScore();
+          renderDiceParity(`Kurang tepat! Total ${sum} (${isEven ? 'Genap' : 'Ganjil'}). Skor ronde direset.`);
+        }
+      });
+    }
+
+    function renderDiceLucky7(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        ${diceViewHtml(lastDice)}
+        <div class="choice-grid">
+          <button class="btn btn-random" onclick="stepDiceLucky7(true)">Pas 7 atau 11</button>
+          <button class="btn btn-sky" onclick="stepDiceLucky7(false)">Angka Lain</button>
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepDiceLucky7(pickLucky) {
+      animateDiceRoll(() => {
+        const sum = lastDice[0] + lastDice[1];
+        const isLucky = sum === 7 || sum === 11;
+        if (isLucky === pickLucky) {
+          addPoints(isLucky ? 15 : 10);
+          renderDiceLucky7(`Mantap! Total ${sum} (+${isLucky ? 15 : 10} poin).`);
+        } else {
+          resetRoundScore();
+          renderDiceLucky7(`Belum pas! Total ${sum}. Skor ronde direset.`);
+        }
+      });
+    }
+
+    function renderDicePick1(msg) {
+      document.getElementById('tableFelt').innerHTML = `
+        ${diceViewHtml(lastDice)}
+        <div class="choice-3">
+          ${[1, 2, 3, 4, 5, 6].map(n => `<button class="btn btn-emerald" onclick="stepDicePick1(${n})">Angka ${n}</button>`).join('')}
+        </div>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepDicePick1(num) {
+      animateDiceRoll(() => {
+        const matched = lastDice.includes(num);
+        if (matched) {
+          addPoints(15);
+          renderDicePick1(`Hoki! Angka ${num} muncul di dadu [${lastDice[0]}, ${lastDice[1]}] (+15 poin).`);
+        } else {
+          resetRoundScore();
+          renderDicePick1(`Angka ${num} tidak muncul [${lastDice[0]}, ${lastDice[1]}]. Skor ronde direset.`);
+        }
+      });
+    }
+
+    function renderDiceVsBot(msg) {
+      const pSum = lastDice[0] + lastDice[1];
+      const bSum = botDice[0] + botDice[1];
+      document.getElementById('tableFelt').innerHTML = `
+        <div style="font-size:0.78rem;color:#a7f3d0;">Kamu (Total: <strong>${pSum}</strong>)</div>
+        ${diceViewHtml(lastDice)}
+        <div style="font-size:0.78rem;color:#fde68a;">Bot (Total: <strong>${bSum}</strong>)</div>
+        <div class="dice-row">
+          <div class="die-ui">${botDice[0]}</div>
+          <div class="die-ui">${botDice[1]}</div>
+        </div>
+        <button class="btn btn-random" onclick="stepDiceVsBot()">🎲 Lempar Dadu Lawan Bot</button>
+        <div class="status-box">${msg}</div>
+      `;
+    }
+
+    function stepDiceVsBot() {
+      animateDiceRoll(() => {
+        const pSum = lastDice[0] + lastDice[1];
+        const bSum = botDice[0] + botDice[1];
+        if (pSum > bSum) {
+          addPoints(15);
+          renderDiceVsBot(`Kamu menang! ${pSum} vs ${bSum} (+15 poin).`);
+        } else if (pSum === bSum) {
+          addPoints(5);
+          renderDiceVsBot(`Seri ${pSum} sama dengan Bot (+5 poin).`);
+        } else {
+          resetRoundScore();
+          renderDiceVsBot(`Bot unggul ${bSum} vs ${pSum}. Skor ronde direset.`);
+        }
+      }, true);
+    }
+
+    renderCatalog();
+  </script>
+</body>
+</html>
