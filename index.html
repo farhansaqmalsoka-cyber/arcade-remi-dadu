@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Remi &amp; Dadu Club - 11 Game Acak</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg-dark: #050d0b;
-      --panel-bg: rgba(11, 27, 22, 0.9);
+      --panel-bg: rgba(11, 27, 22, 0.92);
       --card-bg: rgba(16, 38, 31, 0.92);
       --line: rgba(167, 243, 208, 0.16);
       --text: #f0fdf4;
@@ -16,6 +17,7 @@
       --gold: #fbbf24;
       --wa: #22c55e;
       --sky: #38bdf8;
+      --violet: #a78bfa;
     }
 
     * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -34,7 +36,7 @@
       padding: 14px;
     }
 
-    .wrap { max-width: 520px; margin: 0 auto; }
+    .wrap { max-width: 560px; margin: 0 auto; }
 
     .hero {
       background: var(--panel-bg);
@@ -65,10 +67,16 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
     .btn.muted {
       border-color: rgba(248, 113, 113, 0.5);
       color: #fca5a5;
+    }
+    .btn.mode-2p {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--sky);
+      color: #bae6fd;
     }
     .btn-random {
       background: linear-gradient(135deg, #fbbf24, #f59e0b);
@@ -83,6 +91,11 @@
     .btn-sky {
       background: var(--sky);
       color: #041624;
+      border: none;
+    }
+    .btn-violet {
+      background: var(--violet);
+      color: #120926;
       border: none;
     }
     .btn-wa {
@@ -161,23 +174,174 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
     }
     .arena-title { font-size: 1.05rem; font-weight: 800; }
     .arena-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
+    .p2-banner {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .p2-banner.active { display: flex; }
+    .turn-pill {
+      background: rgba(251, 191, 36, 0.2);
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-weight: 800;
+      font-size: 0.75rem;
+    }
+
+    /* Background Unik per Game */
     .table-felt {
-      background: radial-gradient(circle at center, #0e3b2b, #061c14);
-      border: 1px solid rgba(167, 243, 208, 0.22);
+      --felt-a: #0e3b2b;
+      --felt-b: #061c14;
+      --felt-border: rgba(167, 243, 208, 0.24);
+      background-color: var(--felt-b);
+      background-image:
+        radial-gradient(circle at 50% 25%, var(--felt-a), var(--felt-b) 75%),
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+      background-size: 100% 100%, 16px 16px;
+      border: 1px solid var(--felt-border);
       border-radius: 14px;
-      padding: 16px 12px;
+      padding: 14px 10px;
       min-height: 230px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      gap: 12px;
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+
+    /* Meja Blackjack 1-6 Pemain + Online Invite + Taruhan + Edit Nama */
+    .seat-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .seat-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seat-btn.active {
+      background: rgba(251, 191, 36, 0.25);
+      border-color: var(--gold);
+      color: #fde68a;
+    }
+    .bet-btn.active {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: var(--emerald);
+      color: #a7f3d0;
+    }
+    .room-pill {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-weight: 700;
+    }
+
+    .name-editor {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(4, 15, 28, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .name-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (max-width: 420px) {
+      .name-grid { grid-template-columns: 1fr; }
+    }
+    .name-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 6px 8px;
+      color: #f8fafc;
+      font-size: 0.78rem;
+    }
+    .name-input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+
+    .bj-seats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+    @media (max-width: 420px) {
+      .bj-seats-grid { grid-template-columns: 1fr; }
+    }
+    .bj-seat-box {
+      background: rgba(4, 15, 28, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bj-seat-box.turn {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+    }
+    .bj-seat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      font-weight: 800;
+      gap: 6px;
+    }
+    .bj-hand-sub {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 7px;
+      padding: 5px;
+    }
+    .bj-hand-sub.active-sub {
+      outline: 1px solid var(--sky);
+    }
+    .bj-mini-label {
+      font-size: 0.68rem;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
     }
 
     @keyframes cardFlipIn {
@@ -186,26 +350,35 @@
       100% { transform: perspective(600px) rotateY(0deg) scale(1); opacity: 1; }
     }
 
-    .cards-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .cards-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
     .card-ui {
-      width: 82px;
-      height: 114px;
+      width: 64px;
+      height: 90px;
       background: #f8fafc;
       color: #0f172a;
-      border-radius: 10px;
-      padding: 6px 8px;
+      border-radius: 8px;
+      padding: 5px 6px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
       user-select: none;
       font-weight: 800;
       animation: cardFlipIn 0.34s ease-out;
     }
+    .card-ui.lg {
+      width: 82px;
+      height: 114px;
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
     .card-ui.red { color: #dc2626; }
-    .card-ui .top { font-size: 0.84rem; line-height: 1.05; }
-    .card-ui .mid { text-align: center; font-size: 1.75rem; line-height: 1; }
-    .card-ui .bot { font-size: 0.84rem; transform: rotate(180deg); align-self: flex-end; line-height: 1.05; }
+    .card-ui .top { font-size: 0.74rem; line-height: 1.05; }
+    .card-ui .mid { text-align: center; font-size: 1.35rem; line-height: 1; }
+    .card-ui .bot { font-size: 0.74rem; transform: rotate(180deg); align-self: flex-end; line-height: 1.05; }
+    .card-ui.lg .top { font-size: 0.84rem; }
+    .card-ui.lg .mid { font-size: 1.75rem; }
+    .card-ui.lg .bot { font-size: 0.84rem; }
 
     @keyframes diceShake {
       0% { transform: translate(0, 0) rotate(0deg) scale(1); }
@@ -239,21 +412,21 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       width: 100%;
-      max-width: 360px;
+      max-width: 380px;
     }
     .choice-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
       width: 100%;
-      max-width: 360px;
+      max-width: 380px;
     }
 
     .status-box {
       width: 100%;
       text-align: center;
-      font-size: 0.85rem;
-      color: #d1fae5;
+      font-size: 0.84rem;
+      color: #f8fafc;
       min-height: 22px;
     }
 
@@ -264,7 +437,7 @@
       margin-top: 12px;
       padding-top: 10px;
       border-top: 1px solid var(--line);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       gap: 8px;
       flex-wrap: wrap;
     }
@@ -275,12 +448,12 @@
   <div class="wrap">
     <div class="hero">
       <h1>Remi &amp; Dadu Club · 11 Game</h1>
-      <p class="sub">Game remi &amp; dadu ringan, suara opsional, animasi kocok &amp; balik kartu, high score &amp; share WA.</p>
+      <p class="sub">Main bareng teman lewat link undangan meja, Blackjack 1–6P + split &amp; taruhan, suara, high score &amp; share WA.</p>
       <div class="actions-bar">
         <button class="btn btn-random" onclick="playRandomGame()">🎲 Main Game Acak</button>
+        <button id="heroPlayerModeBtn" class="btn" onclick="togglePlayerMode()">👤 Mode: 1 Pemain</button>
         <button id="muteBtn" class="btn" onclick="toggleMute()">🔊 Suara: ON</button>
-        <button class="btn btn-wa" onclick="shareHubWA()">Share Web ke WA</button>
-        <button class="btn" onclick="showCatalog()">Katalog</button>
+        <button class="btn btn-wa" onclick="shareHubWA()">Share WA</button>
       </div>
     </div>
 
@@ -297,6 +470,7 @@
       <div class="arena-head">
         <div class="arena-title" id="arenaTitle">Game</div>
         <div class="arena-btns">
+          <button id="arenaPlayerModeBtn" class="btn" onclick="togglePlayerMode()">👤 1P</button>
           <button class="btn btn-random" onclick="playRandomGame()">🎲 Acak</button>
           <button class="btn btn-wa" onclick="shareCurrentGameWA()">Share WA</button>
           <button class="btn btn-emerald" onclick="resetCurrentGame()">Ulang</button>
@@ -304,10 +478,21 @@
         </div>
       </div>
 
+      <div id="p2Banner" class="p2-banner">
+        <div>
+          <span class="turn-pill" id="turnBadge">Giliran: Pemain 1</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <span>P1: <strong id="p1ScoreText">0</strong></span>
+          <span>P2: <strong id="p2ScoreText">0</strong></span>
+          <button class="btn" style="padding:4px 8px;font-size:0.74rem;" onclick="switchTurnManual()">Ganti Giliran</button>
+        </div>
+      </div>
+
       <div id="tableFelt" class="table-felt"></div>
 
       <div class="score-strip">
-        <span>Skor Ronde Ini: <strong id="curScore">0</strong></span>
+        <span id="soloScoreWrap">Skor Ronde Ini: <strong id="curScore">0</strong></span>
         <span class="gold">High Score: <strong id="bestScore">0</strong></span>
       </div>
     </div>
@@ -315,17 +500,116 @@
 
   <script>
     const GAMES = [
-      { id: 'remi-highlow', name: 'Remi High-Low', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak kartu berikutnya lebih tinggi atau rendah (A=1 s/d K=13).' },
-      { id: 'remi-21', name: 'Blackjack 21', type: 'remi', tag: 'Kartu Remi', desc: 'Dekati angka 21 tanpa lewat, lalu kalahkan nilai dealer.' },
-      { id: 'remi-color', name: 'Remi Merah / Hitam', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak warna kartu berikutnya: Merah (♥ ♦) atau Hitam (♠ ♣).' },
-      { id: 'dadu-highlow', name: 'Dadu High-Low', type: 'dadu', tag: 'Dadu', desc: 'Lempar 2 dadu—tebak jumlahnya Tinggi (8–12) atau Rendah (2–6).' },
-      { id: 'dadu-parity', name: 'Dadu Genap / Ganjil', type: 'dadu', tag: 'Dadu', desc: 'Lempar 2 dadu dan tebak total titiknya Genap atau Ganjil.' },
-      { id: 'dadu-lucky7', name: 'Dadu 7 atau 11', type: 'dadu', tag: 'Dadu', desc: 'Lempar 2 dadu—tebak hasilnya pas 7/11 atau Angka Lain.' },
-      { id: 'remi-three-high', name: 'Remi 3 Kartu Tertinggi', type: 'remi', tag: 'Kartu Remi', desc: '3 kartu dibuka—tebak posisi kartu terbesar (Kiri, Tengah, Kanan).' },
-      { id: 'remi-suit', name: 'Remi Tebak Suit', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak simbol kartu berikutnya: ♠, ♥, ♦, atau ♣.' },
-      { id: 'remi-target8', name: 'Remi Target 8+', type: 'remi', tag: 'Kartu Remi', desc: 'Tebak nilai kartu berikutnya 8 ke atas (8–K) atau di bawah 8 (A–7).' },
-      { id: 'dadu-pick1', name: 'Dadu Tebak Angka (1–6)', type: 'dadu', tag: 'Dadu', desc: 'Pilih 1 angka dadu (1–6); menang jika muncul di salah satu dadu!' },
-      { id: 'dadu-vs-bot', name: 'Dadu Adu Lawan Bot', type: 'dadu', tag: 'Dadu', desc: 'Adu total 2 dadu kamu melawan Bot—siapa lebih besar dia menang.' }
+      {
+        id: 'remi-highlow',
+        name: 'Remi High-Low',
+        type: 'remi',
+        tag: 'Kartu Remi',
+        desc: 'Tebak kartu berikutnya lebih tinggi atau rendah (A=1 s/d K=13).',
+        bgA: '#6b1428',
+        bgB: '#1c050b',
+        border: 'rgba(253, 164, 175, 0.32)'
+      },
+      {
+        id: 'remi-21',
+        name: 'Blackjack 21 (1–6P)',
+        type: 'remi',
+        tag: 'Kartu Remi',
+        desc: 'Undang teman ke meja + 1–6P, ubah nama, taruhan 10/25/50, Double & Split!',
+        bgA: '#13315c',
+        bgB: '#060d1a',
+        border: 'rgba(125, 211, 252, 0.3)'
+      },
+      {
+        id: 'remi-color',
+        name: 'Remi Merah / Hitam',
+        type: 'remi',
+        tag: 'Kartu Remi',
+        desc: 'Tebak warna kartu berikutnya: Merah (♥ ♦) atau Hitam (♠ ♣).',
+        bgA: '#4c1d95',
+        bgB: '#120626',
+        border: 'rgba(216, 180, 254, 0.3)'
+      },
+      {
+        id: 'dadu-highlow',
+        name: 'Dadu High-Low',
+        type: 'dadu',
+        tag: 'Dadu',
+        desc: 'Lempar 2 dadu—tebak jumlahnya Tinggi (8–12) atau Rendah (2–6).',
+        bgA: '#0f5132',
+        bgB: '#04180f',
+        border: 'rgba(110, 231, 183, 0.3)'
+      },
+      {
+        id: 'dadu-parity',
+        name: 'Dadu Genap / Ganjil',
+        type: 'dadu',
+        tag: 'Dadu',
+        desc: 'Lempar 2 dadu dan tebak total titiknya Genap atau Ganjil.',
+        bgA: '#0e7490',
+        bgB: '#041921',
+        border: 'rgba(103, 232, 249, 0.3)'
+      },
+      {
+        id: 'dadu-lucky7',
+        name: 'Dadu 7 atau 11',
+        type: 'dadu',
+        tag: 'Dadu',
+        desc: 'Lempar 2 dadu—tebak hasilnya pas 7/11 atau Angka Lain.',
+        bgA: '#78350f',
+        bgB: '#1c0c02',
+        border: 'rgba(253, 230, 138, 0.32)'
+      },
+      {
+        id: 'remi-three-high',
+        name: 'Remi 3 Kartu Tertinggi',
+        type: 'remi',
+        tag: 'Kartu Remi',
+        desc: '3 kartu dibuka—tebak posisi kartu terbesar (Kiri, Tengah, Kanan).',
+        bgA: '#831843',
+        bgB: '#1f0410',
+        border: 'rgba(249, 168, 212, 0.3)'
+      },
+      {
+        id: 'remi-suit',
+        name: 'Remi Tebak Suit',
+        type: 'remi',
+        tag: 'Kartu Remi',
+        desc: 'Tebak simbol (suit) kartu berikutnya: ♠, ♥, ♦, atau ♣.',
+        bgA: '#1e3a8a',
+        bgB: '#070f26',
+        border: 'rgba(147, 197, 253, 0.3)'
+      },
+      {
+        id: 'remi-target8',
+        name: 'Remi Target 8+',
+        type: 'remi',
+        tag: 'Kartu Remi',
+        desc: 'Tebak nilai kartu berikutnya 8 ke atas (8–K) atau di bawah 8 (A–7).',
+        bgA: '#065f46',
+        bgB: '#021a13',
+        border: 'rgba(52, 211, 153, 0.3)'
+      },
+      {
+        id: 'dadu-pick1',
+        name: 'Dadu Tebak Angka (1–6)',
+        type: 'dadu',
+        tag: 'Dadu',
+        desc: 'Pilih 1 angka dadu (1–6); menang jika muncul di salah satu dadu!',
+        bgA: '#1d4ed8',
+        bgB: '#07112e',
+        border: 'rgba(96, 165, 250, 0.32)'
+      },
+      {
+        id: 'dadu-vs-bot',
+        name: 'Dadu Adu Lawan Bot',
+        type: 'dadu',
+        tag: 'Dadu',
+        desc: 'Adu total 2 dadu melawan Bot—siapa lebih besar dia menang.',
+        bgA: '#7c2d12',
+        bgB: '#1f0a03',
+        border: 'rgba(253, 186, 116, 0.32)'
+      }
     ];
 
     // Efek Suara Ringan Opsional (Web Audio API)
@@ -419,20 +703,202 @@
       { label: 'K', val: 13 }
     ];
 
-    const PREFIX = 'remi_dadu_best_v2_';
+    const PREFIX = 'remi_dadu_best_v7_';
+    const NAMES_KEY = 'remi_dadu_bj_names_v1';
     let filterType = 'all';
     let currentGame = null;
+    let isTwoPlayers = false;
+    let activePlayer = 1;
+    let p1Score = 0;
+    let p2Score = 0;
     let score = 0;
     let isAnimating = false;
     let flipKey = 1;
 
+    // Undangan Meja Online (PeerJS + BroadcastChannel)
+    const urlParams = new URLSearchParams(window.location.search);
+    let roomCode = (urlParams.get('room') || '').trim().toUpperCase();
+    let onlineStatus = roomCode ? `Menghubungkan ke meja ${roomCode}...` : 'Mode Lokal (Bisa buat link undangan)';
+    let peerInstance = null;
+    let peerConns = [];
+    let bcChannel = null;
+    let applyingRemoteSync = false;
+
+    function buildInviteLink(code) {
+      const u = new URL(window.location.href);
+      u.searchParams.set('game', 'remi-21');
+      u.searchParams.set('room', code);
+      return u.toString();
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = 'BJ';
+      for (let i = 0; i < 4; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function sendOnlinePacket(payload) {
+      if (applyingRemoteSync) return;
+      try {
+        if (bcChannel) bcChannel.postMessage(payload);
+      } catch (_) {}
+      peerConns.forEach(c => {
+        try {
+          if (c && c.open) c.send(payload);
+        } catch (_) {}
+      });
+    }
+
+    function applyOnlineState(state) {
+      if (!state || state.type !== 'bj-state') return;
+      applyingRemoteSync = true;
+      bjSeatCount = state.bjSeatCount || 2;
+      bjBetAmount = state.bjBetAmount || 10;
+      bjSeats = state.bjSeats || [];
+      bjDealer = state.bjDealer || [];
+      bjTurnSeat = state.bjTurnSeat || 0;
+      bjTurnHand = state.bjTurnHand || 0;
+      bjPhase = state.bjPhase || 'playing';
+      bjStatusMsg = state.bjStatusMsg || '';
+      if (Array.isArray(state.bjCustomNames) && state.bjCustomNames.length === 6) {
+        bjCustomNames = state.bjCustomNames;
+      }
+      syncBjSummaryScore();
+      if (currentGame && currentGame.id === 'remi-21') {
+        renderBlackjack();
+      }
+      applyingRemoteSync = false;
+    }
+
+    function setupRoomConnection(code) {
+      if (!code) return;
+      if (peerInstance) {
+        try { peerInstance.destroy(); } catch (_) {}
+        peerInstance = null;
+      }
+      peerConns = [];
+      if (bcChannel) {
+        try { bcChannel.close(); } catch (_) {}
+      }
+      if ('BroadcastChannel' in window) {
+        bcChannel = new BroadcastChannel('remi_dadu_room_' + code);
+        bcChannel.onmessage = (ev) => applyOnlineState(ev.data);
+      }
+
+      if (typeof Peer === 'undefined') {
+        onlineStatus = `Meja ${code} (Tab/Lokal)`;
+        return;
+      }
+
+      const hostPeerId = `rdclub-${code.toLowerCase()}-host`;
+      const guestPeerId = `rdclub-${code.toLowerCase()}-g-${Math.random().toString(36).slice(2, 6)}`;
+
+      const attachConn = (conn) => {
+        conn.on('open', () => {
+          if (!peerConns.includes(conn)) peerConns.push(conn);
+          onlineStatus = `Online · Meja ${code} (${peerConns.length + 1} perangkat)`;
+          if (currentGame && currentGame.id === 'remi-21') {
+            renderBlackjack();
+            sendOnlinePacket({
+              type: 'bj-state',
+              bjSeatCount, bjBetAmount, bjSeats, bjDealer,
+              bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames
+            });
+          }
+        });
+        conn.on('data', (data) => applyOnlineState(data));
+        conn.on('close', () => {
+          peerConns = peerConns.filter(x => x !== conn);
+          onlineStatus = `Online · Meja ${code} (${peerConns.length + 1} perangkat)`;
+          if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
+        });
+      };
+
+      const pHost = new Peer(hostPeerId);
+      pHost.on('open', () => {
+        peerInstance = pHost;
+        onlineStatus = `Meja ${code} siap · Menunggu teman`;
+        if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
+        pHost.on('connection', attachConn);
+      });
+      pHost.on('error', () => {
+        const pGuest = new Peer(guestPeerId);
+        peerInstance = pGuest;
+        pGuest.on('open', () => {
+          const conn = pGuest.connect(hostPeerId);
+          attachConn(conn);
+        });
+        pGuest.on('error', () => {
+          onlineStatus = `Meja ${code} · Mode Lokal/Tab`;
+          if (currentGame && currentGame.id === 'remi-21') renderBlackjack();
+        });
+      });
+    }
+
+    function createAndCopyInviteLink() {
+      if (!roomCode) {
+        roomCode = generateRoomCode();
+        const u = new URL(window.location.href);
+        u.searchParams.set('game', 'remi-21');
+        u.searchParams.set('room', roomCode);
+        window.history.replaceState({}, '', u.toString());
+        setupRoomConnection(roomCode);
+      }
+      const inviteUrl = buildInviteLink(roomCode);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl).catch(() => {});
+      }
+      const waMsg = `Yuk main Blackjack 21 bareng di mejaku (Kode: ${roomCode})! Klik link undangan ini:\n${inviteUrl}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
+      bjStatusMsg = `Link undangan meja ${roomCode} disalin & siap dikirim ke WA!`;
+      renderBlackjack();
+    }
+
+    // State umum
     let hlCard = null;
-    let bjPlayer = [];
-    let bjDealer = [];
-    let bjEnded = false;
     let threeCards = [];
     let lastDice = [3, 4];
     let botDice = [2, 3];
+
+    // State Blackjack 1-6 Pemain + Nama Custom + Taruhan 10/25/50 + Split
+    let bjSeatCount = 2;
+    let bjBetAmount = 10;
+    let bjCustomNames = loadSavedNames();
+    let bjEditingNames = false;
+    let bjSeats = [];
+    let bjDealer = [];
+    let bjTurnSeat = 0;
+    let bjTurnHand = 0;
+    let bjPhase = 'playing';
+    let bjStatusMsg = '';
+
+    function loadSavedNames() {
+      const defaults = ['Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4', 'Pemain 5', 'Pemain 6'];
+      try {
+        const raw = JSON.parse(localStorage.getItem(NAMES_KEY) || '[]');
+        if (Array.isArray(raw) && raw.length === 6) {
+          return defaults.map((d, i) => (typeof raw[i] === 'string' && raw[i].trim()) ? raw[i].trim() : d);
+        }
+      } catch (_) {}
+      return defaults;
+    }
+
+    function saveNames() {
+      try {
+        localStorage.setItem(NAMES_KEY, JSON.stringify(bjCustomNames));
+      } catch (_) {}
+    }
+
+    function getSeatDisplayName(idx, totalSeats) {
+      if (totalSeats === 1) {
+        const custom = bjCustomNames[0];
+        return (custom && custom !== 'Pemain 1') ? custom : 'Kamu';
+      }
+      return bjCustomNames[idx] || `Pemain ${idx + 1}`;
+    }
 
     function getBest(id) {
       const n = parseInt(localStorage.getItem(PREFIX + id) || '0', 10);
@@ -443,21 +909,80 @@
       localStorage.setItem(PREFIX + id, String(val));
     }
 
-    function addPoints(pts) {
-      score += pts;
-      document.getElementById('curScore').textContent = score;
-      playWinSound();
-      if (currentGame && score > getBest(currentGame.id)) {
-        setBest(currentGame.id, score);
+    function updateBestIfNeeded(candidateScore) {
+      if (!currentGame) return;
+      if (candidateScore > getBest(currentGame.id)) {
+        setBest(currentGame.id, candidateScore);
         document.getElementById('bestScore').textContent = getBest(currentGame.id);
         renderCatalog();
       }
     }
 
-    function resetRoundScore() {
+    function syncPlayerModeUI() {
+      const heroBtn = document.getElementById('heroPlayerModeBtn');
+      const arenaBtn = document.getElementById('arenaPlayerModeBtn');
+      const banner = document.getElementById('p2Banner');
+      const soloWrap = document.getElementById('soloScoreWrap');
+      const isBj = currentGame && currentGame.id === 'remi-21';
+
+      heroBtn.textContent = isTwoPlayers ? '👥 Mode: 2 Pemain (Teman)' : '👤 Mode: 1 Pemain';
+      heroBtn.classList.toggle('mode-2p', isTwoPlayers);
+
+      arenaBtn.textContent = isTwoPlayers ? '👥 2P' : '👤 1P';
+      arenaBtn.classList.toggle('mode-2p', isTwoPlayers);
+
+      banner.classList.toggle('active', isTwoPlayers && !isBj);
+      soloWrap.style.display = (isTwoPlayers && !isBj) ? 'none' : 'inline';
+
+      document.getElementById('turnBadge').textContent = `Giliran: Pemain ${activePlayer}`;
+      document.getElementById('p1ScoreText').textContent = p1Score;
+      document.getElementById('p2ScoreText').textContent = p2Score;
+    }
+
+    function togglePlayerMode() {
+      isTwoPlayers = !isTwoPlayers;
+      activePlayer = 1;
+      p1Score = 0;
+      p2Score = 0;
       score = 0;
-      document.getElementById('curScore').textContent = score;
+      syncPlayerModeUI();
+      if (currentGame) resetCurrentGame();
+    }
+
+    function nextTurn() {
+      if (!isTwoPlayers) return;
+      activePlayer = activePlayer === 1 ? 2 : 1;
+      syncPlayerModeUI();
+    }
+
+    function switchTurnManual() {
+      if (!isTwoPlayers || isAnimating) return;
+      nextTurn();
+      playTone(500, 0.05, 'triangle', 0.05);
+    }
+
+    function addPoints(pts) {
+      playWinSound();
+      if (isTwoPlayers) {
+        if (activePlayer === 1) p1Score += pts;
+        else p2Score += pts;
+        syncPlayerModeUI();
+        updateBestIfNeeded(Math.max(p1Score, p2Score));
+      } else {
+        score += pts;
+        document.getElementById('curScore').textContent = score;
+        updateBestIfNeeded(score);
+      }
+    }
+
+    function onMistake() {
       playLoseSound();
+      if (isTwoPlayers) {
+        nextTurn();
+      } else {
+        score = 0;
+        document.getElementById('curScore').textContent = score;
+      }
     }
 
     function shareHubWA() {
@@ -469,7 +994,13 @@
     function shareCurrentGameWA() {
       if (!currentGame) return shareHubWA();
       const best = getBest(currentGame.id);
-      const msg = `Skorku di ${currentGame.name}: ${score} (High Score: ${best})! Berani kalahkan? Main di sini: ${window.location.href}`;
+      let detail = `Skorku: ${score}`;
+      if (currentGame.id === 'remi-21') {
+        detail = bjSeats.map(s => `${s.name}: ${s.totalPts}`).join(' | ');
+      } else if (isTwoPlayers) {
+        detail = `Pemain 1: ${p1Score} vs Pemain 2: ${p2Score}`;
+      }
+      const msg = `${currentGame.name} — ${detail} (Best: ${best})! Main di sini: ${window.location.href}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     }
 
@@ -497,9 +1028,17 @@
       `).join('');
     }
 
+    function applyGameBackground(game) {
+      const felt = document.getElementById('tableFelt');
+      felt.style.setProperty('--felt-a', game.bgA || '#0e3b2b');
+      felt.style.setProperty('--felt-b', game.bgB || '#061c14');
+      felt.style.setProperty('--felt-border', game.border || 'rgba(167, 243, 208, 0.24)');
+    }
+
     function showCatalog() {
       currentGame = null;
       isAnimating = false;
+      bjEditingNames = false;
       document.getElementById('arenaView').style.display = 'none';
       document.getElementById('catalogView').style.display = 'block';
       renderCatalog();
@@ -516,9 +1055,11 @@
       const found = GAMES.find(g => g.id === id);
       if (!found) return;
       currentGame = found;
+      applyGameBackground(found);
       document.getElementById('catalogView').style.display = 'none';
       document.getElementById('arenaView').style.display = 'block';
       document.getElementById('arenaTitle').textContent = found.name;
+      syncPlayerModeUI();
       resetCurrentGame();
     }
 
@@ -530,9 +1071,9 @@
       return { rank: r.label, val: r.val, suit: s.sym, red: s.red, key: flipKey };
     }
 
-    function cardHtml(c) {
+    function cardHtml(c, large = false) {
       return `
-        <div class="card-ui ${c.red ? 'red' : ''}" data-k="${c.key}">
+        <div class="card-ui ${large ? 'lg' : ''} ${c.red ? 'red' : ''}" data-k="${c.key}">
           <div class="top">${c.rank}<br>${c.suit}</div>
           <div class="mid">${c.suit}</div>
           <div class="bot">${c.rank}<br>${c.suit}</div>
@@ -569,7 +1110,7 @@
       const felt = document.getElementById('tableFelt');
       if (includeBot) {
         felt.innerHTML = `
-          <div style="font-size:0.78rem;color:#a7f3d0;">Dadu Kamu</div>
+          <div style="font-size:0.78rem;color:#a7f3d0;">Dadu Pemain ${isTwoPlayers ? activePlayer : 'Kamu'}</div>
           <div class="dice-row">
             <div class="die-ui rolling">${lastDice[0]}</div>
             <div class="die-ui rolling">${lastDice[1]}</div>
@@ -612,23 +1153,376 @@
       return total;
     }
 
+    function bjPairRank(cards) {
+      if (!cards || cards.length !== 2) return null;
+      const v1 = ['K', 'Q', 'J', '10'].includes(cards[0].rank) ? 10 : cards[0].rank;
+      const v2 = ['K', 'Q', 'J', '10'].includes(cards[1].rank) ? 10 : cards[1].rank;
+      return v1 === v2 ? v1 : null;
+    }
+
+    function broadcastBjSnapshot() {
+      sendOnlinePacket({
+        type: 'bj-state',
+        bjSeatCount, bjBetAmount, bjSeats, bjDealer,
+        bjTurnSeat, bjTurnHand, bjPhase, bjStatusMsg, bjCustomNames
+      });
+    }
+
+    function toggleNameEditor() {
+      bjEditingNames = !bjEditingNames;
+      renderBlackjack();
+    }
+
+    function saveCustomNamesFromUI() {
+      for (let i = 0; i < bjSeatCount; i++) {
+        const inp = document.getElementById(`bjNameInp-${i}`);
+        if (inp) {
+          const val = inp.value.trim();
+          bjCustomNames[i] = val || `Pemain ${i + 1}`;
+        }
+      }
+      saveNames();
+      bjSeats.forEach((seat, idx) => {
+        seat.name = getSeatDisplayName(idx, bjSeatCount);
+      });
+      bjEditingNames = false;
+      playTone(620, 0.06, 'triangle', 0.06);
+      bjStatusMsg = 'Nama pemain berhasil diperbarui!';
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function setBjSeatCount(count) {
+      bjSeatCount = Math.max(1, Math.min(6, count));
+      dealBlackjackRound(true);
+    }
+
+    function setBjBetAmount(amount) {
+      bjBetAmount = amount;
+      playTone(540, 0.05, 'triangle', 0.05);
+      if (bjPhase === 'playing') {
+        bjSeats.forEach(s => {
+          s.hands.forEach(h => {
+            if (!h.done && h.cards.length === 2 && h.betMult === 1) {
+              h.baseBet = bjBetAmount;
+            }
+          });
+        });
+        bjStatusMsg = `Taruhan ronde diatur ke ${bjBetAmount} poin.`;
+      }
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function dealBlackjackRound(resetTotals = false) {
+      const prevTotals = bjSeats.map(s => s.totalPts);
+      bjSeats = Array.from({ length: bjSeatCount }, (_, idx) => ({
+        name: getSeatDisplayName(idx, bjSeatCount),
+        totalPts: resetTotals ? 0 : (prevTotals[idx] || 0),
+        hands: [{
+          cards: [drawCard(false), drawCard(false)],
+          baseBet: bjBetAmount,
+          betMult: 1,
+          done: false,
+          resultText: ''
+        }]
+      }));
+      bjDealer = [drawCard(false), drawCard(false)];
+      bjTurnSeat = 0;
+      bjTurnHand = 0;
+      bjPhase = 'playing';
+      bjStatusMsg = `Taruhan ${bjBetAmount} poin · Giliran ${bjSeats[0].name}.`;
+      playCardFlipSound();
+      syncBjSummaryScore();
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function syncBjSummaryScore() {
+      const lead = bjSeats.reduce((m, s) => Math.max(m, s.totalPts), 0);
+      document.getElementById('curScore').textContent = lead;
+      updateBestIfNeeded(lead);
+    }
+
+    function getActiveBjHand() {
+      const seat = bjSeats[bjTurnSeat];
+      if (!seat) return null;
+      return seat.hands[bjTurnHand] || null;
+    }
+
+    function advanceBjTurn() {
+      const seat = bjSeats[bjTurnSeat];
+      if (seat && bjTurnHand + 1 < seat.hands.length) {
+        bjTurnHand++;
+        const h = getActiveBjHand();
+        if (h && bjTotal(h.cards) >= 21) {
+          h.done = true;
+          advanceBjTurn();
+          return;
+        }
+        bjStatusMsg = `${seat.name} — lanjut ke Tangan ${bjTurnHand + 1}.`;
+        return;
+      }
+
+      let nextSeat = bjTurnSeat + 1;
+      while (nextSeat < bjSeats.length) {
+        const s = bjSeats[nextSeat];
+        const firstOpen = s.hands.findIndex(h => !h.done && bjTotal(h.cards) < 21);
+        if (firstOpen !== -1) {
+          bjTurnSeat = nextSeat;
+          bjTurnHand = firstOpen;
+          bjStatusMsg = `Giliran ${s.name}.`;
+          return;
+        }
+        nextSeat++;
+      }
+
+      settleBlackjackDealer();
+    }
+
+    function settleBlackjackDealer() {
+      bjPhase = 'settled';
+      while (bjTotal(bjDealer) < 17) {
+        bjDealer.push(drawCard(true));
+      }
+      const dSum = bjTotal(bjDealer);
+      let anyWin = false;
+
+      bjSeats.forEach(seat => {
+        seat.hands.forEach((h, hIdx) => {
+          const pSum = bjTotal(h.cards);
+          const stake = (h.baseBet || bjBetAmount) * h.betMult;
+          const label = seat.hands.length > 1 ? `Tangan ${hIdx + 1}: ` : '';
+          if (pSum > 21) {
+            h.resultText = `${label}Bust (${pSum})`;
+          } else if (dSum > 21 || pSum > dSum) {
+            seat.totalPts += stake;
+            h.resultText = `${label}Menang +${stake}`;
+            anyWin = true;
+          } else if (pSum === dSum) {
+            const drawPts = Math.max(5, Math.round(stake / 2));
+            seat.totalPts += drawPts;
+            h.resultText = `${label}Seri +${drawPts}`;
+          } else {
+            h.resultText = `${label}Kalah (${pSum} vs ${dSum})`;
+          }
+        });
+      });
+
+      if (anyWin) playWinSound();
+      else playLoseSound();
+
+      syncBjSummaryScore();
+      bjStatusMsg = `Dealer total ${dSum}. Klik "Ronde Berikutnya" untuk main lagi!`;
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function bjHit() {
+      if (bjPhase !== 'playing') return;
+      const seat = bjSeats[bjTurnSeat];
+      const hand = getActiveBjHand();
+      if (!seat || !hand || hand.done) return;
+
+      hand.cards.push(drawCard(true));
+      const pSum = bjTotal(hand.cards);
+      if (pSum > 21) {
+        hand.done = true;
+        hand.resultText = `Bust (${pSum})`;
+        playLoseSound();
+        advanceBjTurn();
+      } else if (pSum === 21) {
+        hand.done = true;
+        advanceBjTurn();
+      } else {
+        bjStatusMsg = `${seat.name} (${hand.cards.length} kartu) total ${pSum}.`;
+      }
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function bjStand() {
+      if (bjPhase !== 'playing') return;
+      const hand = getActiveBjHand();
+      if (!hand || hand.done) return;
+      hand.done = true;
+      advanceBjTurn();
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function bjDouble() {
+      if (bjPhase !== 'playing') return;
+      const seat = bjSeats[bjTurnSeat];
+      const hand = getActiveBjHand();
+      if (!seat || !hand || hand.done || hand.cards.length !== 2) return;
+
+      hand.betMult = 2;
+      hand.cards.push(drawCard(true));
+      hand.done = true;
+      const pSum = bjTotal(hand.cards);
+      const totalStake = (hand.baseBet || bjBetAmount) * 2;
+      if (pSum > 21) {
+        hand.resultText = `Double Bust (${pSum})`;
+        playLoseSound();
+      } else {
+        bjStatusMsg = `${seat.name} Double (${totalStake} poin), total ${pSum}.`;
+      }
+      advanceBjTurn();
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function bjSplit() {
+      if (bjPhase !== 'playing') return;
+      const seat = bjSeats[bjTurnSeat];
+      const hand = getActiveBjHand();
+      if (!seat || !hand || hand.done || seat.hands.length >= 2) return;
+      if (bjPairRank(hand.cards) === null) return;
+
+      const c1 = hand.cards[0];
+      const c2 = hand.cards[1];
+      const stake = hand.baseBet || bjBetAmount;
+      const h1 = { cards: [c1, drawCard(true)], baseBet: stake, betMult: 1, done: false, resultText: '' };
+      const h2 = { cards: [c2, drawCard(true)], baseBet: stake, betMult: 1, done: false, resultText: '' };
+
+      if (bjTotal(h1.cards) === 21) h1.done = true;
+      if (bjTotal(h2.cards) === 21) h2.done = true;
+
+      seat.hands = [h1, h2];
+      bjTurnHand = h1.done ? 1 : 0;
+      bjStatusMsg = `${seat.name} Split kartu (${stake} poin/tangan)! Mainkan Tangan ${bjTurnHand + 1}.`;
+      if (h1.done && h2.done) {
+        advanceBjTurn();
+      }
+      renderBlackjack();
+      broadcastBjSnapshot();
+    }
+
+    function renderBlackjack() {
+      const dSum = bjTotal(bjDealer);
+      const activeSeat = bjSeats[bjTurnSeat];
+      const activeHand = getActiveBjHand();
+      const canSplit = bjPhase === 'playing' && activeHand && !activeHand.done &&
+        activeSeat && activeSeat.hands.length < 2 && bjPairRank(activeHand.cards) !== null;
+      const canDouble = bjPhase === 'playing' && activeHand && !activeHand.done && activeHand.cards.length === 2;
+
+      const seatCountButtons = [1, 2, 3, 4, 5, 6].map(n =>
+        `<button class="seat-btn ${bjSeatCount === n ? 'active' : ''}" onclick="setBjSeatCount(${n})">${n}P</button>`
+      ).join('');
+
+      const betButtons = [10, 25, 50].map(amt =>
+        `<button class="seat-btn bet-btn ${bjBetAmount === amt ? 'active' : ''}" onclick="setBjBetAmount(${amt})">${amt} pts</button>`
+      ).join('');
+
+      const nameEditorHtml = bjEditingNames ? `
+        <div class="name-editor">
+          <div style="font-size:0.78rem;font-weight:800;color:#fde68a;">Ubah Nama Pemain (${bjSeatCount} Kursi)</div>
+          <div class="name-grid">
+            ${Array.from({ length: bjSeatCount }, (_, i) => `
+              <input
+                id="bjNameInp-${i}"
+                class="name-input"
+                type="text"
+                maxlength="16"
+                value="${(bjSeats[i] ? bjSeats[i].name : getSeatDisplayName(i, bjSeatCount)).replace(/"/g, '&quot;')}"
+                placeholder="Nama Pemain ${i + 1}"
+              />
+            `).join('')}
+          </div>
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button class="btn" style="padding:5px 10px;font-size:0.74rem;" onclick="toggleNameEditor()">Batal</button>
+            <button class="btn btn-emerald" style="padding:5px 10px;font-size:0.74rem;" onclick="saveCustomNamesFromUI()">Simpan Nama</button>
+          </div>
+        </div>
+      ` : '';
+
+      const dealerCardsHtml = bjPhase === 'settled'
+        ? bjDealer.map(c => cardHtml(c, false)).join('')
+        : cardHtml(bjDealer[0], false) + `<div class="card-ui" style="background:#1e293b;color:#94a3b8;justify-content:center;align-items:center;animation:none;">?</div>`;
+
+      const seatsHtml = bjSeats.map((seat, sIdx) => {
+        const isCurrentSeat = bjPhase === 'playing' && sIdx === bjTurnSeat;
+        const handsHtml = seat.hands.map((h, hIdx) => {
+          const sum = bjTotal(h.cards);
+          const stake = (h.baseBet || bjBetAmount) * h.betMult;
+          const isSubActive = isCurrentSeat && hIdx === bjTurnHand;
+          const subTitle = seat.hands.length > 1
+            ? `Tangan ${hIdx + 1} (${sum} · ${stake}p)`
+            : `Total: ${sum} · ${stake}p`;
+          return `
+            <div class="bj-hand-sub ${isSubActive ? 'active-sub' : ''}">
+              <div class="bj-mini-label">
+                <span>${subTitle}</span>
+                <span style="color:#fde68a;">${h.resultText || (h.done ? 'Selesai' : '')}</span>
+              </div>
+              <div class="cards-row">${h.cards.map(c => cardHtml(c, false)).join('')}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bj-seat-box ${isCurrentSeat ? 'turn' : ''}">
+            <div class="bj-seat-top">
+              <span>${seat.name}</span>
+              <span style="color:#fde68a;">Poin: ${seat.totalPts}</span>
+            </div>
+            ${handsHtml}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('tableFelt').innerHTML = `
+        <div class="seat-bar">
+          <span class="room-pill">${onlineStatus}</span>
+          <button class="seat-btn" onclick="createAndCopyInviteLink()">🔗 Undang Teman (WA)</button>
+        </div>
+        <div class="seat-bar">
+          <span style="font-size:0.74rem;color:#cbd5e1;">Pemain:</span>
+          ${seatCountButtons}
+          <button class="seat-btn" onclick="toggleNameEditor()">✏️ Edit Nama</button>
+        </div>
+        ${nameEditorHtml}
+        <div class="seat-bar">
+          <span style="font-size:0.74rem;color:#cbd5e1;">Taruhan:</span>
+          ${betButtons}
+        </div>
+        <div style="font-size:0.78rem;color:#fde68a;">Dealer (${bjPhase === 'settled' ? 'Total: ' + dSum : 'Tertutup'})</div>
+        <div class="cards-row">${dealerCardsHtml}</div>
+        <div class="bj-seats-grid">${seatsHtml}</div>
+        ${bjPhase === 'playing' ? `
+          <div class="choice-grid">
+            <button class="btn btn-emerald" onclick="bjHit()">Ambil Kartu</button>
+            <button class="btn btn-sky" onclick="bjStand()">Tahan</button>
+            <button class="btn btn-violet" onclick="bjSplit()" ${canSplit ? '' : 'disabled'}>Split Kartu</button>
+            <button class="btn btn-random" onclick="bjDouble()" ${canDouble ? '' : 'disabled'}>Double (2x)</button>
+          </div>
+        ` : `
+          <button class="btn btn-emerald" onclick="dealBlackjackRound(false)">▶ Ronde Berikutnya</button>
+        `}
+        <div class="status-box">${bjStatusMsg}</div>
+      `;
+    }
+
     function resetCurrentGame() {
       if (!currentGame) return;
       isAnimating = false;
+      bjEditingNames = false;
       score = 0;
+      p1Score = 0;
+      p2Score = 0;
+      activePlayer = 1;
       document.getElementById('curScore').textContent = score;
       document.getElementById('bestScore').textContent = getBest(currentGame.id);
+      syncPlayerModeUI();
 
       const id = currentGame.id;
-      if (id === 'remi-highlow') {
+      if (id === 'remi-21') {
+        bjSeatCount = isTwoPlayers ? 2 : bjSeatCount;
+        dealBlackjackRound(true);
+      } else if (id === 'remi-highlow') {
         hlCard = drawCard(false);
         renderHighLow('Tebak kartu berikutnya lebih tinggi atau rendah.');
-      } else if (id === 'remi-21') {
-        bjPlayer = [drawCard(false), drawCard(false)];
-        bjDealer = [drawCard(false), drawCard(false)];
-        bjEnded = false;
-        playCardFlipSound();
-        renderBlackjack('Ambil kartu lagi atau Tahan untuk mengadu dengan dealer.');
       } else if (id === 'remi-color') {
         hlCard = drawCard(false);
         renderRemiColor('Tebak warna kartu berikutnya: Merah atau Hitam.');
@@ -657,7 +1551,7 @@
 
     function renderHighLow(msg) {
       document.getElementById('tableFelt').innerHTML = `
-        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="cards-row">${cardHtml(hlCard, true)}</div>
         <div class="choice-grid">
           <button class="btn btn-emerald" onclick="stepHighLow('high')">Lebih Tinggi ▲</button>
           <button class="btn btn-sky" onclick="stepHighLow('low')">Lebih Rendah ▼</button>
@@ -667,6 +1561,7 @@
     }
 
     function stepHighLow(dir) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       const next = drawCard(true);
       const prevVal = hlCard.val;
       hlCard = next;
@@ -677,65 +1572,16 @@
       const win = (dir === 'high' && next.val > prevVal) || (dir === 'low' && next.val < prevVal);
       if (win) {
         addPoints(10);
-        renderHighLow(`Benar! Keluar ${next.rank}${next.suit} (+10 poin).`);
+        renderHighLow(`${actor} benar! Keluar ${next.rank}${next.suit} (+10 poin).`);
       } else {
-        resetRoundScore();
-        renderHighLow(`Meleset! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
-      }
-    }
-
-    function renderBlackjack(msg) {
-      const pSum = bjTotal(bjPlayer);
-      const dSum = bjTotal(bjDealer);
-      document.getElementById('tableFelt').innerHTML = `
-        <div style="font-size:0.78rem;color:#a7f3d0;">Kartu Kamu (Total: <strong>${pSum}</strong>)</div>
-        <div class="cards-row">${bjPlayer.map(cardHtml).join('')}</div>
-        <div style="font-size:0.78rem;color:#fde68a;">Dealer (${bjEnded ? 'Total: ' + dSum : 'Tertutup'})</div>
-        <div class="cards-row">${bjEnded ? bjDealer.map(cardHtml).join('') : cardHtml(bjDealer[0]) + `<div class="card-ui" style="background:#1e293b;color:#94a3b8;justify-content:center;align-items:center;animation:none;">?</div>`}</div>
-        <div class="choice-grid">
-          <button class="btn btn-emerald" onclick="bjHit()" ${bjEnded ? 'disabled' : ''}>Ambil Kartu</button>
-          <button class="btn btn-sky" onclick="bjStand()" ${bjEnded ? 'disabled' : ''}>Tahan</button>
-        </div>
-        <div class="status-box">${msg}</div>
-      `;
-    }
-
-    function bjHit() {
-      if (bjEnded) return;
-      bjPlayer.push(drawCard(true));
-      const pSum = bjTotal(bjPlayer);
-      if (pSum > 21) {
-        bjEnded = true;
-        playLoseSound();
-        renderBlackjack(`Lewat 21 (${pSum})! Klik Ulang untuk ronde baru.`);
-      } else {
-        renderBlackjack(`Total kamu ${pSum}. Ambil lagi atau Tahan?`);
-      }
-    }
-
-    function bjStand() {
-      if (bjEnded) return;
-      bjEnded = true;
-      while (bjTotal(bjDealer) < 17) {
-        bjDealer.push(drawCard(true));
-      }
-      const pSum = bjTotal(bjPlayer);
-      const dSum = bjTotal(bjDealer);
-      if (dSum > 21 || pSum > dSum) {
-        addPoints(20);
-        renderBlackjack(`Kamu menang! (${pSum} vs ${dSum}) +20 poin.`);
-      } else if (pSum === dSum) {
-        addPoints(5);
-        renderBlackjack(`Seri (${pSum} vs ${dSum}) +5 poin.`);
-      } else {
-        playLoseSound();
-        renderBlackjack(`Dealer unggul (${pSum} vs ${dSum}). Klik Ulang untuk main lagi.`);
+        onMistake();
+        renderHighLow(`Meleset! Keluar ${next.rank}${next.suit}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
       }
     }
 
     function renderRemiColor(msg) {
       document.getElementById('tableFelt').innerHTML = `
-        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="cards-row">${cardHtml(hlCard, true)}</div>
         <div class="choice-grid">
           <button class="btn" style="background:#f43f5e;color:#fff;border:none;" onclick="stepRemiColor(true)">Merah (♥ ♦)</button>
           <button class="btn" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;" onclick="stepRemiColor(false)">Hitam (♠ ♣)</button>
@@ -745,20 +1591,21 @@
     }
 
     function stepRemiColor(pickRed) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       const next = drawCard(true);
       hlCard = next;
       if (next.red === pickRed) {
         addPoints(10);
-        renderRemiColor(`Tepat! Keluar ${next.rank}${next.suit} (+10 poin).`);
+        renderRemiColor(`${actor} tepat! Keluar ${next.rank}${next.suit} (+10 poin).`);
       } else {
-        resetRoundScore();
-        renderRemiColor(`Kurang pas! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+        onMistake();
+        renderRemiColor(`Kurang pas! Keluar ${next.rank}${next.suit}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
       }
     }
 
     function renderThreeHigh(msg) {
       document.getElementById('tableFelt').innerHTML = `
-        <div class="cards-row">${threeCards.map(cardHtml).join('')}</div>
+        <div class="cards-row">${threeCards.map(c => cardHtml(c, false)).join('')}</div>
         <div class="choice-3">
           <button class="btn btn-emerald" onclick="stepThreeHigh(0)">Kiri</button>
           <button class="btn btn-sky" onclick="stepThreeHigh(1)">Tengah</button>
@@ -769,24 +1616,25 @@
     }
 
     function stepThreeHigh(idx) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       const maxVal = Math.max(...threeCards.map(c => c.val));
       const pickedVal = threeCards[idx].val;
       const win = pickedVal === maxVal;
       if (win) {
         addPoints(15);
         threeCards = [drawCard(true), drawCard(false), drawCard(false)];
-        renderThreeHigh('Mantap! Pilihanmu tertinggi (+15 poin). Ronde baru siap!');
+        renderThreeHigh(`Mantap! ${actor} pilih tertinggi (+15 poin). Ronde baru siap!`);
       } else {
-        resetRoundScore();
+        onMistake();
         const bestCard = threeCards.find(c => c.val === maxVal);
         threeCards = [drawCard(true), drawCard(false), drawCard(false)];
-        renderThreeHigh(`Kurang tepat! Kartu tertinggi tadi ${bestCard.rank}${bestCard.suit}.`);
+        renderThreeHigh(`Kurang tepat! Kartu tertinggi tadi ${bestCard.rank}${bestCard.suit}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ''}`);
       }
     }
 
     function renderRemiSuit(msg) {
       document.getElementById('tableFelt').innerHTML = `
-        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="cards-row">${cardHtml(hlCard, true)}</div>
         <div class="choice-grid">
           <button class="btn" onclick="stepRemiSuit('♠')">Sekop (♠)</button>
           <button class="btn" style="color:#fda4af;" onclick="stepRemiSuit('♥')">Hati (♥)</button>
@@ -798,20 +1646,21 @@
     }
 
     function stepRemiSuit(suitSym) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       const next = drawCard(true);
       hlCard = next;
       if (next.suit === suitSym) {
         addPoints(20);
-        renderRemiSuit(`Jitu! Keluar ${next.rank}${next.suit} (+20 poin).`);
+        renderRemiSuit(`Jitu! ${actor} tebak ${next.rank}${next.suit} (+20 poin).`);
       } else {
-        resetRoundScore();
-        renderRemiSuit(`Belum kena! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+        onMistake();
+        renderRemiSuit(`Belum kena! Keluar ${next.rank}${next.suit}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
       }
     }
 
     function renderRemiTarget8(msg) {
       document.getElementById('tableFelt').innerHTML = `
-        <div class="cards-row">${cardHtml(hlCard)}</div>
+        <div class="cards-row">${cardHtml(hlCard, true)}</div>
         <div class="choice-grid">
           <button class="btn btn-emerald" onclick="stepRemiTarget8(true)">8 ke Atas (8–K)</button>
           <button class="btn btn-sky" onclick="stepRemiTarget8(false)">Di Bawah 8 (A–7)</button>
@@ -821,15 +1670,16 @@
     }
 
     function stepRemiTarget8(pickHigh) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       const next = drawCard(true);
       hlCard = next;
       const isHigh = next.val >= 8;
       if (isHigh === pickHigh) {
         addPoints(10);
-        renderRemiTarget8(`Tepat! Keluar ${next.rank}${next.suit} (+10 poin).`);
+        renderRemiTarget8(`${actor} tepat! Keluar ${next.rank}${next.suit} (+10 poin).`);
       } else {
-        resetRoundScore();
-        renderRemiTarget8(`Meleset! Keluar ${next.rank}${next.suit}. Skor ronde direset.`);
+        onMistake();
+        renderRemiTarget8(`Meleset! Keluar ${next.rank}${next.suit}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
       }
     }
 
@@ -854,6 +1704,7 @@
     }
 
     function stepDiceHighLow(pick) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       animateDiceRoll(() => {
         const sum = lastDice[0] + lastDice[1];
         if (sum === 7) {
@@ -863,10 +1714,10 @@
         const win = (pick === 'high' && sum > 7) || (pick === 'low' && sum < 7);
         if (win) {
           addPoints(10);
-          renderDiceHighLow(`Kena! Total ${sum} (${lastDice[0]} + ${lastDice[1]}) +10 poin.`);
+          renderDiceHighLow(`${actor} kena! Total ${sum} (${lastDice[0]} + ${lastDice[1]}) +10 poin.`);
         } else {
-          resetRoundScore();
-          renderDiceHighLow(`Belum pas! Total ${sum} (${lastDice[0]} + ${lastDice[1]}). Skor ronde direset.`);
+          onMistake();
+          renderDiceHighLow(`Belum pas! Total ${sum}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
         }
       });
     }
@@ -883,15 +1734,16 @@
     }
 
     function stepDiceParity(pickEven) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       animateDiceRoll(() => {
         const sum = lastDice[0] + lastDice[1];
         const isEven = sum % 2 === 0;
         if (isEven === pickEven) {
           addPoints(10);
-          renderDiceParity(`Tepat! Total ${sum} (${isEven ? 'Genap' : 'Ganjil'}) +10 poin.`);
+          renderDiceParity(`${actor} tepat! Total ${sum} (${isEven ? 'Genap' : 'Ganjil'}) +10 poin.`);
         } else {
-          resetRoundScore();
-          renderDiceParity(`Kurang tepat! Total ${sum} (${isEven ? 'Genap' : 'Ganjil'}). Skor ronde direset.`);
+          onMistake();
+          renderDiceParity(`Kurang tepat! Total ${sum}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
         }
       });
     }
@@ -908,15 +1760,16 @@
     }
 
     function stepDiceLucky7(pickLucky) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       animateDiceRoll(() => {
         const sum = lastDice[0] + lastDice[1];
         const isLucky = sum === 7 || sum === 11;
         if (isLucky === pickLucky) {
           addPoints(isLucky ? 15 : 10);
-          renderDiceLucky7(`Mantap! Total ${sum} (+${isLucky ? 15 : 10} poin).`);
+          renderDiceLucky7(`Mantap! ${actor} dapat total ${sum} (+${isLucky ? 15 : 10} poin).`);
         } else {
-          resetRoundScore();
-          renderDiceLucky7(`Belum pas! Total ${sum}. Skor ronde direset.`);
+          onMistake();
+          renderDiceLucky7(`Belum pas! Total ${sum}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
         }
       });
     }
@@ -932,14 +1785,15 @@
     }
 
     function stepDicePick1(num) {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       animateDiceRoll(() => {
         const matched = lastDice.includes(num);
         if (matched) {
           addPoints(15);
-          renderDicePick1(`Hoki! Angka ${num} muncul di dadu [${lastDice[0]}, ${lastDice[1]}] (+15 poin).`);
+          renderDicePick1(`Hoki! ${actor} dapat angka ${num} [${lastDice[0]}, ${lastDice[1]}] (+15 poin).`);
         } else {
-          resetRoundScore();
-          renderDicePick1(`Angka ${num} tidak muncul [${lastDice[0]}, ${lastDice[1]}]. Skor ronde direset.`);
+          onMistake();
+          renderDicePick1(`Angka ${num} tidak muncul [${lastDice[0]}, ${lastDice[1]}].${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
         }
       });
     }
@@ -947,8 +1801,9 @@
     function renderDiceVsBot(msg) {
       const pSum = lastDice[0] + lastDice[1];
       const bSum = botDice[0] + botDice[1];
+      const labelP = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       document.getElementById('tableFelt').innerHTML = `
-        <div style="font-size:0.78rem;color:#a7f3d0;">Kamu (Total: <strong>${pSum}</strong>)</div>
+        <div style="font-size:0.78rem;color:#f8fafc;">${labelP} (Total: <strong>${pSum}</strong>)</div>
         ${diceViewHtml(lastDice)}
         <div style="font-size:0.78rem;color:#fde68a;">Bot (Total: <strong>${bSum}</strong>)</div>
         <div class="dice-row">
@@ -961,23 +1816,31 @@
     }
 
     function stepDiceVsBot() {
+      const actor = isTwoPlayers ? `Pemain ${activePlayer}` : 'Kamu';
       animateDiceRoll(() => {
         const pSum = lastDice[0] + lastDice[1];
         const bSum = botDice[0] + botDice[1];
         if (pSum > bSum) {
           addPoints(15);
-          renderDiceVsBot(`Kamu menang! ${pSum} vs ${bSum} (+15 poin).`);
+          renderDiceVsBot(`${actor} menang! ${pSum} vs ${bSum} (+15 poin).`);
         } else if (pSum === bSum) {
           addPoints(5);
           renderDiceVsBot(`Seri ${pSum} sama dengan Bot (+5 poin).`);
         } else {
-          resetRoundScore();
-          renderDiceVsBot(`Bot unggul ${bSum} vs ${pSum}. Skor ronde direset.`);
+          onMistake();
+          renderDiceVsBot(`Bot unggul ${bSum} vs ${pSum}.${isTwoPlayers ? ` Giliran Pemain ${activePlayer}.` : ' Skor ronde direset.'}`);
         }
       }, true);
     }
 
+    syncPlayerModeUI();
     renderCatalog();
+    if (roomCode) {
+      setupRoomConnection(roomCode);
+      if (urlParams.get('game') === 'remi-21') {
+        openGame('remi-21');
+      }
+    }
   </script>
 </body>
 </html>
